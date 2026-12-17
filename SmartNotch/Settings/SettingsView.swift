@@ -6,30 +6,249 @@ extension ConfigStore {
     }
 }
 
-struct SettingsView: View {
-    let context: AppContext
-    @ObservedObject var store: ConfigStore
+// MARK: Pages
 
-    init(context: AppContext) {
-        self.context = context
-        store = context.configStore
+/// Settings are grouped by what someone wants to do ("change what the notch shows",
+/// "turn lyrics on"), not by how the config file is laid out.
+enum SettingsPage: String, CaseIterable, Identifiable, Hashable {
+    case layout, appearance, interaction, visibility
+    case music, widgets, activities, communication, agents
+    case general
+
+    var id: String { rawValue }
+
+    static let groups: [(title: String, pages: [SettingsPage])] = [
+        ("Notch", [.layout, .appearance, .interaction, .visibility]),
+        ("Features", [.music, .widgets, .activities, .communication, .agents]),
+        ("App", [.general]),
+    ]
+
+    var title: String {
+        switch self {
+        case .layout: return "Layout"
+        case .appearance: return "Appearance"
+        case .interaction: return "Hover & Click"
+        case .visibility: return "When & Where"
+        case .music: return "Music & Lyrics"
+        case .widgets: return "Widgets"
+        case .activities: return "Live Activities"
+        case .communication: return "Messages & Mail"
+        case .agents: return "AI Agents"
+        case .general: return "General"
+        }
     }
 
-    var body: some View {
-        TabView {
-            DisplaySettingsView(store: store).tabItem { Label("Display", systemImage: "rectangle.topthird.inset.filled") }
-            BehaviorSettingsView(store: store).tabItem { Label("Behavior", systemImage: "hand.point.up.left") }
-            RulesSettingsView(store: store).tabItem { Label("Rules", systemImage: "checklist") }
-            DisplaysSettingsView(store: store).tabItem { Label("Displays", systemImage: "display.2") }
-            ExtrasSettingsView(store: store).tabItem { Label("Extras", systemImage: "puzzlepiece.extension") }
-            GeneralSettingsView(store: store).tabItem { Label("General", systemImage: "gearshape") }
+    var summary: String {
+        switch self {
+        case .layout: return "Choose what appears beside and inside the notch"
+        case .appearance: return "Style, colors and artwork"
+        case .interaction: return "How the notch responds to the pointer"
+        case .visibility: return "Which displays show the notch, and when it hides"
+        case .music: return "Lyrics, track announcements and the visualizer"
+        case .widgets: return "Shelf, calendar, timer, mirror, market and rotating info"
+        case .activities: return "Brief pop-ups when something on your Mac changes"
+        case .communication: return "Read and reply to iMessages and Gmail from the notch"
+        case .agents: return "Follow AI coding agents from the notch"
+        case .general: return "Startup, updates and your configuration file"
         }
-        .padding(16)
-        .frame(width: 760, height: 640)
+    }
+
+    var symbol: String {
+        switch self {
+        case .layout: return "rectangle.3.group"
+        case .appearance: return "paintbrush.fill"
+        case .interaction: return "cursorarrow.rays"
+        case .visibility: return "eye.fill"
+        case .music: return "music.note"
+        case .widgets: return "square.grid.2x2.fill"
+        case .activities: return "bolt.fill"
+        case .communication: return "bubble.left.and.text.bubble.right.fill"
+        case .agents: return "sparkles"
+        case .general: return "gearshape.fill"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .layout: return .blue
+        case .appearance: return .purple
+        case .interaction: return .teal
+        case .visibility: return .indigo
+        case .music: return .pink
+        case .widgets: return .orange
+        case .activities: return .yellow
+        case .communication: return .green
+        case .agents: return .mint
+        case .general: return .gray
+        }
+    }
+
+    /// Extra words people might search for, so search finds a page by the setting, not just its name.
+    private var keywords: String {
+        switch self {
+        case .layout: return "preset wings slots peek widget tabs expanded order drag ambient monitor minimal custom"
+        case .appearance: return "ambient mode always visible strip balance symmetric accent color album art size tab buttons dock inline"
+        case .interaction: return "hover expand peek collapse delay timing haptic tap lock button"
+        case .visibility: return "displays monitors external pill fullscreen screen sharing hide playing recording"
+        case .music: return "lyrics lrclib strip pill track title song toast visualizer audio screen recording"
+        case .widgets: return "shelf files calendar event timer pomodoro mirror camera market stocks symbol quote rotating rotation"
+        case .activities: return "charger battery charging volume brightness bluetooth headphones focus do not disturb"
+        case .communication: return "imessage messages sms text chat reply gmail email mail inbox google oauth notifications full disk access contacts"
+        case .agents: return "claude code ai agent progress hooks alerts"
+        case .general: return "launch login startup updates appcast configuration file reset defaults setup welcome stats polling interval"
+        }
+    }
+
+    func matches(_ query: String) -> Bool {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return true }
+        let haystack = "\(title) \(summary) \(keywords)".lowercased()
+        return q.split(separator: " ").allSatisfy { haystack.contains($0) }
     }
 }
 
-// MARK: Display (preview + slots + tabs)
+struct SettingsView: View {
+    let context: AppContext
+    @ObservedObject var store: ConfigStore
+    @State private var page: SettingsPage?
+    @State private var query = ""
+
+    init(context: AppContext, initialPage: SettingsPage = .layout) {
+        self.context = context
+        store = context.configStore
+        _page = State(initialValue: initialPage)
+    }
+
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $page) {
+                ForEach(SettingsPage.groups, id: \.title) { group in
+                    let pages = group.pages.filter { $0.matches(query) }
+                    if !pages.isEmpty {
+                        Section(group.title) {
+                            ForEach(pages) { p in SidebarRow(page: p).tag(p) }
+                        }
+                    }
+                }
+            }
+            .searchable(text: $query, placement: .sidebar, prompt: "Search")
+            .navigationSplitViewColumnWidth(210)
+            .toolbar(removing: .sidebarToggle)
+        } detail: {
+            let current = page ?? .layout
+            detail(for: current)
+                .id(current)
+        }
+        // Set on the AppKit window directly: bridged through SwiftUI, only the subtitle arrives
+        // and the window reads "Untitled".
+        .background(WindowTitle(title: (page ?? .layout).title, subtitle: (page ?? .layout).summary))
+        .frame(width: 900, height: 660)
+        .onChange(of: query) { _, q in
+            let hits = SettingsPage.allCases.filter { $0.matches(q) }
+            if let page, hits.contains(page) { return }
+            if let first = hits.first { page = first }
+        }
+    }
+
+    @ViewBuilder
+    private func detail(for page: SettingsPage) -> some View {
+        switch page {
+        case .layout: LayoutSettingsView(store: store)
+        case .appearance: AppearanceSettingsView(store: store)
+        case .interaction: InteractionSettingsView(store: store)
+        case .visibility: VisibilitySettingsView(store: store)
+        case .music: MusicSettingsView(store: store)
+        case .widgets: WidgetsSettingsView(store: store)
+        case .activities: ActivitiesSettingsView(store: store)
+        case .communication: CommunicationSettingsView(store: store, messages: context.messages, mail: context.mail)
+        case .agents: AgentsSettingsView(store: store)
+        case .general: GeneralSettingsView(store: store, showWelcome: { context.showWelcome() })
+        }
+    }
+}
+
+struct SidebarRow: View {
+    let page: SettingsPage
+    var body: some View {
+        Label {
+            Text(page.title)
+        } icon: {
+            Image(systemName: page.symbol)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 22, height: 22)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(page.tint.gradient))
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+// MARK: Shared building blocks
+
+/// A feature switch with an icon, a one-line explanation and (optionally) the system
+/// permission it will ask for. Its own options only appear while it is on.
+struct FeatureToggle<Options: View>: View {
+    let title: String
+    let detail: String
+    let symbol: String
+    var permission: String? = nil
+    @Binding var isOn: Bool
+    @ViewBuilder var options: () -> Options
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: symbol)
+                    .font(.system(size: 14))
+                    .foregroundStyle(isOn ? Color.accentColor : .secondary)
+                    .frame(width: 22)
+                    .padding(.top, 1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let permission {
+                        Label(permission, systemImage: "hand.raised.fill")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        if isOn { options().padding(.leading, 32) }
+    }
+}
+
+extension FeatureToggle where Options == EmptyView {
+    init(title: String, detail: String, symbol: String, permission: String? = nil, isOn: Binding<Bool>) {
+        self.init(title: title, detail: detail, symbol: symbol, permission: permission, isOn: isOn) { EmptyView() }
+    }
+}
+
+struct ValueSlider: View {
+    let title: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    var step: Double? = nil
+    let format: (Double) -> String
+
+    var body: some View {
+        HStack {
+            Text(title)
+            if let step { Slider(value: $value, in: range, step: step) } else { Slider(value: $value, in: range) }
+            Text(format(value)).monospacedDigit().foregroundStyle(.secondary).frame(width: 52, alignment: .trailing)
+        }
+    }
+}
+
+struct Footnote: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+// MARK: Layout (preview + preset + slots + tabs)
 
 struct WidgetChip: View {
     let kind: WidgetKind
@@ -71,32 +290,30 @@ struct SlotTarget: View {
     }
 }
 
-struct DisplaySettingsView: View {
+struct LayoutSettingsView: View {
     @ObservedObject var store: ConfigStore
     @StateObject private var preview = NotchPreviewModel(notch: CGSize(width: 208, height: 37))
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                NotchPreview(model: preview)
+            VStack(alignment: .leading, spacing: 22) {
+                NotchPreview(model: preview, scale: 0.9)
+                    .frame(maxWidth: .infinity)
 
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Preset").font(.headline)
+                step(1, "Start from a preset", "A ready-made arrangement. Changing anything below switches to Custom.") {
                     Picker("Preset", selection: Binding(get: { store.config.preset }, set: { store.apply(preset: $0) })) {
                         ForEach(DisplayConfig.Preset.allCases) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented).labelsHidden()
-                    Text(store.config.preset.summary).font(.caption).foregroundStyle(.secondary)
+                    Footnote(store.config.preset.summary)
                 }
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Slots").font(.headline)
+                step(2, "Fill the slots", "Drag a widget onto a slot, or pick one from its menu.") {
                     HStack(alignment: .top, spacing: 12) {
-                        SlotTarget(title: "Left wing", kind: store.binding(\.slots.leftWing))
-                        SlotTarget(title: "Peek (on hover)", kind: store.binding(\.slots.peek))
-                        SlotTarget(title: "Right wing", kind: store.binding(\.slots.rightWing))
+                        SlotTarget(title: "Left of the notch", kind: store.binding(\.slots.leftWing))
+                        SlotTarget(title: "On hover", kind: store.binding(\.slots.peek))
+                        SlotTarget(title: "Right of the notch", kind: store.binding(\.slots.rightWing))
                     }
-                    Text("Drag a widget onto a slot, or use the menu.").font(.caption).foregroundStyle(.secondary)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8)], alignment: .leading, spacing: 8) {
                         ForEach(WidgetKind.allCases.filter { $0 != .none }) { w in
                             WidgetChip(kind: w).draggable(w.rawValue)
@@ -104,12 +321,26 @@ struct DisplaySettingsView: View {
                     }
                 }
 
-                TabOrderEditor(store: store)
+                step(3, "Order the expanded tabs", "What you see after clicking the notch. Drag to reorder.") {
+                    TabOrderEditor(store: store)
+                }
             }
-            .padding(4)
+            .padding(24)
         }
         .onAppear { preview.update(config: store.config) }
         .onChange(of: store.config) { _, new in preview.update(config: new) }
+    }
+
+    private func step<C: View>(_ n: Int, _ title: String, _ hint: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text("\(n)").font(.caption.bold()).foregroundStyle(.white)
+                    .frame(width: 18, height: 18).background(Circle().fill(Color.accentColor))
+                Text(title).font(.headline)
+            }
+            Footnote(hint)
+            content()
+        }
     }
 }
 
@@ -120,14 +351,6 @@ struct TabOrderEditor: View {
         let tabs = store.config.slots.expandedTabs
         let missing = ExpandedTab.allCases.filter { !tabs.contains($0) }
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("Expanded tabs").font(.headline)
-                Spacer()
-                Menu("Add Tab") {
-                    ForEach(missing) { t in Button { store.edit { $0.slots.expandedTabs.append(t) } } label: { Label(t.title, systemImage: t.symbol) } }
-                }
-                .disabled(missing.isEmpty).fixedSize()
-            }
             List {
                 ForEach(tabs) { tab in
                     HStack {
@@ -135,109 +358,91 @@ struct TabOrderEditor: View {
                         Label(tab.title, systemImage: tab.symbol)
                         Spacer()
                         Button { store.edit { $0.slots.expandedTabs.removeAll { $0 == tab } } } label: { Image(systemName: "minus.circle") }
-                            .buttonStyle(.borderless).disabled(tabs.count <= 1)
+                            .buttonStyle(.borderless).disabled(tabs.count <= 1).help("Remove this tab")
                     }
                 }
                 .onMove { from, to in store.edit { $0.slots.expandedTabs.move(fromOffsets: from, toOffset: to) } }
             }
             .frame(height: CGFloat(max(tabs.count, 1)) * 30 + 12)
             .scrollDisabled(true)
-            Text("Drag to reorder. Tabs for features that are switched off in Extras are hidden.")
-                .font(.caption).foregroundStyle(.secondary)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            HStack {
+                Menu("Add Tab") {
+                    ForEach(missing) { t in Button { store.edit { $0.slots.expandedTabs.append(t) } } label: { Label(t.title, systemImage: t.symbol) } }
+                }
+                .disabled(missing.isEmpty).fixedSize()
+                Spacer()
+                Footnote("Tabs for features that are off (see Features in the sidebar) stay hidden.")
+            }
         }
     }
 }
 
-// MARK: Behavior
+// MARK: Appearance
 
-struct BehaviorSettingsView: View {
+struct AppearanceSettingsView: View {
     @ObservedObject var store: ConfigStore
 
     var body: some View {
         Form {
-            Section("Hover") {
-                seconds("Peek after", store.binding(\.behavior.hover.peekDwell), 0.05...0.5)
-                Toggle("Expand when hovering", isOn: store.binding(\.behavior.hover.hoverExpands))
-                seconds("Expand after", store.binding(\.behavior.hover.expandDwell), 0.2...1.2)
-                    .disabled(!store.config.behavior.hover.hoverExpands)
-                seconds("Collapse after leaving", store.binding(\.behavior.hover.collapseDelay), 0.1...1.5)
-                Text("Clicking the notch always expands it immediately.").font(.caption).foregroundStyle(.secondary)
-            }
-            Section("Feedback") {
-                Toggle("Haptic tap when expanding", isOn: store.binding(\.behavior.haptics))
-                Toggle("Show new track title when the song changes", isOn: store.binding(\.behavior.trackChangeToast))
-                Picker("Accent color", selection: store.binding(\.behavior.accent)) {
-                    ForEach(DisplayConfig.AccentSource.allCases) { Text($0.title).tag($0) }
-                }
-            }
-            Section("Ambient") {
-                Toggle("Keep the notch always visible (ambient mode)", isOn: store.binding(\.behavior.ambientMode))
-                Toggle("Balance wings (same width on both sides)", isOn: store.binding(\.behavior.symmetricWings))
+            Section {
+                FeatureToggle(title: "Ambient mode",
+                              detail: "The notch rests as a live strip instead of collapsing, so Now Playing and system info stay in view.",
+                              symbol: "rectangle.inset.topleft.filled",
+                              isOn: store.binding(\.behavior.ambientMode))
+                Toggle("Keep both sides the same width", isOn: store.binding(\.behavior.symmetricWings))
                 Picker("Tab buttons", selection: store.binding(\.behavior.tabPlacement)) {
                     ForEach(DisplayConfig.TabPlacement.allCases) { Text($0.title).tag($0) }
                 }
+            } header: { Text("Notch") }
+
+            Section("Color and artwork") {
+                Picker("Accent color", selection: store.binding(\.behavior.accent)) {
+                    ForEach(DisplayConfig.AccentSource.allCases) { Text($0.title).tag($0) }
+                }
+                ValueSlider(title: "Album art size", value: store.binding(\.behavior.albumArtScale), range: 0.6...1.4, step: 0.05) {
+                    String(format: "%.0f%%", $0 * 100)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: Hover & Click
+
+struct InteractionSettingsView: View {
+    @ObservedObject var store: ConfigStore
+    @State private var showTiming = false
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Expand when hovering", isOn: store.binding(\.behavior.hover.hoverExpands))
+                Toggle("Haptic tap when expanding", isOn: store.binding(\.behavior.haptics))
                 Picker("The lock button locks", selection: store.binding(\.behavior.lockScope)) {
                     ForEach(NotchLockState.Scope.allCases) { Text($0.title).tag($0) }
                 }
-                Toggle("Audio-reactive visualizer (asks for Screen Recording)", isOn: store.binding(\.behavior.audioReactiveVisualizer))
-                Text("The notch rests as a live strip instead of collapsing, so Now Playing and system info stay in view while you work.")
-                    .font(.caption).foregroundStyle(.secondary)
-                HStack {
-                    Text("Album art size")
-                    Slider(value: store.binding(\.behavior.albumArtScale), in: 0.6...1.4, step: 0.05)
-                    Text(String(format: "%.0f%%", store.config.behavior.albumArtScale * 100)).monospacedDigit().frame(width: 52, alignment: .trailing)
+            } footer: { Footnote("Clicking the notch always expands it immediately.") }
+
+            Section {
+                DisclosureGroup("Timing", isExpanded: $showTiming) {
+                    ValueSlider(title: "Peek after", value: store.binding(\.behavior.hover.peekDwell), range: 0.05...0.5, format: Self.seconds)
+                    ValueSlider(title: "Expand after", value: store.binding(\.behavior.hover.expandDwell), range: 0.2...1.2, format: Self.seconds)
+                        .disabled(!store.config.behavior.hover.hoverExpands)
+                    ValueSlider(title: "Collapse after leaving", value: store.binding(\.behavior.hover.collapseDelay), range: 0.1...1.5, format: Self.seconds)
                 }
-                HStack {
-                    Text("Rotate every")
-                    Slider(value: store.binding(\.behavior.rotationInterval), in: 2...20, step: 1)
-                    Text(String(format: "%.0f s", store.config.behavior.rotationInterval)).monospacedDigit().frame(width: 52, alignment: .trailing)
-                }
-                RotationItemsEditor(store: store)
-                Text("Assign the “Rotating Info” widget to a wing (Display tab) to see it cycle.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Section("Polling") {
-                HStack {
-                    Text("System stats interval")
-                    Slider(value: store.binding(\.behavior.statsInterval), in: 0.5...10, step: 0.5)
-                    Text(String(format: "%.1f s", store.config.behavior.statsInterval)).monospacedDigit().frame(width: 52, alignment: .trailing)
-                }
-                Text("Stats are only sampled while something on screen shows them.").font(.caption).foregroundStyle(.secondary)
-            }
+            } header: { Text("Advanced") }
         }
         .formStyle(.grouped)
     }
 
-    private func seconds(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>) -> some View {
-        HStack {
-            Text(title)
-            Slider(value: value, in: range)
-            Text(String(format: "%.2f s", value.wrappedValue)).monospacedDigit().frame(width: 52, alignment: .trailing)
-        }
-    }
+    static func seconds(_ v: Double) -> String { String(format: "%.2f s", v) }
 }
 
-// MARK: Rules
+// MARK: When & Where
 
-struct RulesSettingsView: View {
-    @ObservedObject var store: ConfigStore
-    var body: some View {
-        Form {
-            Section("Visibility") {
-                Toggle("Show wings only while media is playing", isOn: store.binding(\.rules.wingsOnlyWhilePlaying))
-                Toggle("Hide everything in fullscreen apps", isOn: store.binding(\.rules.hideInFullscreen))
-                Toggle("Hide during screen sharing", isOn: store.binding(\.rules.hideDuringScreenSharing))
-                Text("Screen-sharing detection uses ScreenCaptureKit and may ask for Screen Recording permission. While this rule is on, the notch is also excluded from captures and recordings.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        .formStyle(.grouped)
-    }
-}
-
-// MARK: Displays
-
-struct DisplaysSettingsView: View {
+struct VisibilitySettingsView: View {
     @ObservedObject var store: ConfigStore
     @State private var displays = DisplayIdentity.connected()
 
@@ -247,17 +452,26 @@ struct DisplaysSettingsView: View {
                 ForEach(displays) { d in
                     Toggle(isOn: Binding(get: { store.config.isEnabled(displayUUID: d.id) },
                                          set: { on in store.edit { $0.displays[d.id] = on } })) {
-                        VStack(alignment: .leading) {
-                            Text(d.name)
-                            Text(d.hasNotch ? "Hardware notch" : "No notch: shows a pill at top-center")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
+                        Label {
+                            VStack(alignment: .leading) {
+                                Text(d.name)
+                                Text(d.hasNotch ? "Built-in notch" : "No notch: shows a pill at the top center")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: { Image(systemName: d.hasNotch ? "laptopcomputer" : "display") }
                     }
                 }
-            }
-            Section {
                 Toggle("Draw a pill on displays without a notch", isOn: store.binding(\.behavior.syntheticPill))
             }
+            Section {
+                Toggle("Show the sides only while music is playing", isOn: store.binding(\.rules.wingsOnlyWhilePlaying))
+                Toggle("Hide in fullscreen apps", isOn: store.binding(\.rules.hideInFullscreen))
+                FeatureToggle(title: "Hide while sharing your screen",
+                              detail: "Also keeps the notch out of screenshots and recordings.",
+                              symbol: "rectangle.on.rectangle",
+                              permission: "Asks for Screen Recording access",
+                              isOn: store.binding(\.rules.hideDuringScreenSharing))
+            } header: { Text("Hide automatically") }
         }
         .formStyle(.grouped)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
@@ -266,94 +480,89 @@ struct DisplaysSettingsView: View {
     }
 }
 
-// MARK: General
+// MARK: Music & Lyrics
 
-struct GeneralSettingsView: View {
+struct MusicSettingsView: View {
     @ObservedObject var store: ConfigStore
-    @State private var launchAtLogin = LaunchAtLogin.isEnabled
-    @State private var launchError: String?
 
     var body: some View {
         Form {
-            Section("Startup") {
-                Toggle("Launch at login", isOn: Binding(get: { launchAtLogin }, set: { on in
-                    launchError = LaunchAtLogin.set(on)
-                    launchAtLogin = LaunchAtLogin.isEnabled
-                }))
-                if let launchError { Text(launchError).font(.caption).foregroundStyle(.red) }
-                if LaunchAtLogin.needsApproval {
-                    Text("Approve SmartNotch in System Settings → General → Login Items.").font(.caption).foregroundStyle(.secondary)
+            Section {
+                FeatureToggle(title: "Lyrics",
+                              detail: "Synced lyrics in Now Playing. Song details are looked up on lrclib.net.",
+                              symbol: "quote.bubble",
+                              isOn: store.binding(\.extras.lyrics)) {
+                    Toggle("Show the current line under the notch", isOn: store.binding(\.extras.lyricsStrip))
+                    if store.config.extras.lyricsStrip {
+                        Picker("Style", selection: store.binding(\.extras.lyricsStripStyle)) {
+                            ForEach(DisplayConfig.LyricsStripStyle.allCases) { Text($0.title).tag($0) }
+                        }
+                    }
                 }
             }
-            Section("Updates") {
-                Toggle("Check for updates on launch", isOn: store.binding(\.behavior.autoCheckUpdates))
-                TextField("Appcast URL (JSON)", text: store.binding(\.behavior.updateFeedURL))
-                    .textFieldStyle(.roundedBorder)
-                Text("A JSON feed like {\"version\":\"1.2.0\",\"url\":\"https://…\",\"notes\":\"…\"}. Leave empty to disable. SmartNotch checks and notifies; it opens the download page rather than auto-installing (the build is ad-hoc signed).")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Section("Configuration") {
-                LabeledContent("File", value: store.url.path).textSelection(.enabled)
-                if let w = store.loadWarning { Text(w).font(.caption).foregroundStyle(.orange) }
-                HStack {
-                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([store.url]) }
-                    Button("Reset to Defaults", role: .destructive) { store.resetToDefaults() }
-                }
+            Section {
+                FeatureToggle(title: "Announce new tracks",
+                              detail: "Briefly show the title when the song changes.",
+                              symbol: "music.note.list",
+                              isOn: store.binding(\.behavior.trackChangeToast))
+                FeatureToggle(title: "Audio-reactive visualizer",
+                              detail: "Drive the visualizer from what's actually playing.",
+                              symbol: "waveform",
+                              permission: "Asks for Screen Recording access",
+                              isOn: store.binding(\.behavior.audioReactiveVisualizer))
             }
         }
         .formStyle(.grouped)
     }
 }
 
-// MARK: Extras (filled in with Phase 5 features)
+// MARK: Widgets
 
-struct ExtrasSettingsView: View {
+struct WidgetsSettingsView: View {
     @ObservedObject var store: ConfigStore
+
     var body: some View {
         Form {
-            Section("Tabs and widgets") {
-                Toggle("File shelf", isOn: store.binding(\.extras.shelf))
-                Toggle("Calendar: next event (asks for Calendar access)", isOn: store.binding(\.extras.calendar))
-                Toggle("Timer / Pomodoro", isOn: store.binding(\.extras.timer))
-                Toggle("Market widget", isOn: store.binding(\.extras.market))
-                TextField("Symbol (e.g. MGC=F, GC=F, AAPL, ^GSPC)", text: store.binding(\.extras.marketSymbol))
-                    .textFieldStyle(.roundedBorder)
-                    .disabled(!store.config.extras.market)
-                Text("Put Market in a wing, or tick it under Behavior → Ambient → Rotation. Quotes come from a public, unofficial feed and may be delayed.")
-                    .font(.caption).foregroundStyle(.secondary)
-                Toggle("Mirror (asks for Camera access)", isOn: store.binding(\.extras.mirror))
+            Section {
+                FeatureToggle(title: "File shelf", detail: "A place in the notch to keep files handy.",
+                              symbol: "tray.full", isOn: store.binding(\.extras.shelf))
+                FeatureToggle(title: "Calendar", detail: "Your next event, in the notch.",
+                              symbol: "calendar", permission: "Asks for Calendar access",
+                              isOn: store.binding(\.extras.calendar))
+                FeatureToggle(title: "Timer and Pomodoro", detail: "Countdowns that live in the notch.",
+                              symbol: "timer", isOn: store.binding(\.extras.timer))
+                FeatureToggle(title: "Mirror", detail: "A quick camera check before a call.",
+                              symbol: "person.crop.square", permission: "Asks for Camera access",
+                              isOn: store.binding(\.extras.mirror))
+                FeatureToggle(title: "Market", detail: "A live quote. From a public, unofficial feed; may be delayed.",
+                              symbol: "chart.line.uptrend.xyaxis", isOn: store.binding(\.extras.market)) {
+                    TextField("Symbol", text: store.binding(\.extras.marketSymbol), prompt: Text("e.g. AAPL, ^GSPC, GC=F"))
+                }
+            } header: { Text("Features") } footer: {
+                Footnote("Anything switched off is never started and costs nothing.")
             }
-            Section("Agents") {
-                Toggle("Show AI agent progress", isOn: store.binding(\.extras.agents))
-                Toggle("Alert when an agent finishes or needs you", isOn: store.binding(\.extras.agentAlerts))
-                    .disabled(!store.config.extras.agents)
-                Toggle("Add agents to the rotating widget while active", isOn: store.binding(\.extras.agentsInRotation))
-                    .disabled(!store.config.extras.agents)
-                Text("Claude Code: run `smartnotch agent install-hooks` once. Anything else can report with `smartnotch agent update --id … --title … --progress 0.4`.")
-                    .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+
+            Section {
+                ValueSlider(title: "Switch every", value: store.binding(\.behavior.rotationInterval), range: 2...20, step: 1) {
+                    String(format: "%.0f s", $0)
+                }
+                RotationItemsEditor(store: store)
+            } header: { Text("Rotating info") } footer: {
+                Footnote("Cycles through the items you tick. Put the Rotating Info widget in a slot on the Layout page to see it.")
             }
-            Section("Transient live activities") {
-                Toggle("Charger connected", isOn: store.binding(\.extras.chargingActivity))
-                Toggle("Volume changes", isOn: store.binding(\.extras.volumeActivity))
-                Toggle("Brightness changes", isOn: store.binding(\.extras.brightnessActivity))
-                Toggle("Bluetooth audio connected (asks for Bluetooth access)", isOn: store.binding(\.extras.bluetoothActivity))
-                Toggle("Focus mode changes (asks for Focus access)", isOn: store.binding(\.extras.focusActivity))
-            }
-            Text("Anything switched off here is never started and costs nothing.").font(.caption).foregroundStyle(.secondary)
         }
         .formStyle(.grouped)
     }
 }
 
-/// Pick which items the Rotating Info widget cycles through, and reorder them.
+/// Pick which items the Rotating Info widget cycles through.
 struct RotationItemsEditor: View {
     @ObservedObject var store: ConfigStore
     /// Items that make sense to rotate through.
     static let candidates: [WidgetKind] = [.nowPlayingTitle, .memory, .cpu, .network, .battery, .temps, .nextEvent, .clock, .market, .agents]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("ROTATION").font(.caption2).foregroundStyle(.tertiary)
+        LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 6) {
             ForEach(Self.candidates) { kind in
                 let on = store.config.behavior.rotationItems.contains(kind)
                 Toggle(isOn: Binding(get: { on }, set: { want in
@@ -365,6 +574,266 @@ struct RotationItemsEditor: View {
                 })) { Label(kind.title, systemImage: kind.symbol) }
                 .toggleStyle(.checkbox)
             }
+        }
+    }
+}
+
+// MARK: Live Activities
+
+struct ActivitiesSettingsView: View {
+    @ObservedObject var store: ConfigStore
+
+    var body: some View {
+        Form {
+            Section {
+                FeatureToggle(title: "Charger connected", detail: "Battery level when you plug in.",
+                              symbol: "battery.100.bolt", isOn: store.binding(\.extras.chargingActivity))
+                FeatureToggle(title: "Volume", detail: "When you change the volume.",
+                              symbol: "speaker.wave.2.fill", isOn: store.binding(\.extras.volumeActivity))
+                FeatureToggle(title: "Brightness", detail: "When you change the screen brightness.",
+                              symbol: "sun.max.fill", isOn: store.binding(\.extras.brightnessActivity))
+                FeatureToggle(title: "Bluetooth audio", detail: "When headphones or speakers connect.",
+                              symbol: "headphones", permission: "Asks for Bluetooth access",
+                              isOn: store.binding(\.extras.bluetoothActivity))
+                FeatureToggle(title: "Focus", detail: "When a Focus mode turns on or off.",
+                              symbol: "moon.fill", permission: "Asks for Focus access",
+                              isOn: store.binding(\.extras.focusActivity))
+            } footer: { Footnote("Each appears in the notch for a moment, then gets out of the way.") }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: Messages & Mail
+
+struct CommunicationSettingsView: View {
+    @ObservedObject var store: ConfigStore
+    @ObservedObject var messages: MessagesService
+    @ObservedObject var mail: MailService
+    @State private var clientID = ""
+    @State private var clientSecret = ""
+    @State private var showSetup = false
+
+    var body: some View {
+        Form {
+            Section {
+                FeatureToggle(title: "Messages",
+                              detail: "Your recent iMessage and SMS conversations, with a reply box. Replies go out through the Messages app.",
+                              symbol: "message.fill",
+                              permission: "Asks for Full Disk Access (to read Messages), Contacts (for names) and control of Messages (to send)",
+                              isOn: store.binding(\.extras.messages)) {
+                    Toggle("Pop the notch when a message arrives", isOn: store.binding(\.extras.messageAlerts))
+                    if messages.access == .needsFullDiskAccess {
+                        HStack {
+                            Label("Full Disk Access is off", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            Spacer()
+                            Button("Open Privacy Settings") {
+                                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
+                            }
+                        }
+                        Footnote("Add SmartNotch under Full Disk Access. It only ever reads Messages' database, and picks up the change by itself.")
+                    } else if messages.access == .granted {
+                        Label("Reading \(messages.threads.count) recent conversations", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            Section {
+                FeatureToggle(title: "Gmail",
+                              detail: "Unread mail as a quick triage card: archive, mark read, star or reply in a click.",
+                              symbol: "envelope.fill",
+                              permission: "Signs in with Google in your browser; mail goes straight from Google to this Mac",
+                              isOn: store.binding(\.extras.mail)) {
+                    Toggle("Pop the notch when new mail arrives", isOn: store.binding(\.extras.mailAlerts))
+                    Toggle("Only the Primary inbox", isOn: store.binding(\.extras.mailPrimaryOnly))
+                }
+            }
+
+            if store.config.extras.mail {
+                Section("Google account") {
+                    switch mail.account {
+                    case .signedIn(let email):
+                        LabeledContent("Signed in as") {
+                            HStack { Text(email); Button("Sign Out") { mail.signOut() } }
+                        }
+                    case .signingIn:
+                        LabeledContent("Signing in") { Text("Finish in your browser…").foregroundStyle(.secondary) }
+                    case .needsSetup:
+                        Footnote("Add your OAuth client below, then sign in.")
+                    case .failed(let m):
+                        LabeledContent("Couldn't connect") {
+                            HStack { Text(m).foregroundStyle(.red).lineLimit(2); Button("Try Again") { mail.signIn() } }
+                        }
+                    case .signedOut:
+                        LabeledContent("Not signed in") { Button("Sign in with Google") { mail.signIn() } }
+                    }
+                }
+
+                Section {
+                    TextField("Client ID", text: $clientID, prompt: Text("1234-abcd.apps.googleusercontent.com"))
+                        .onSubmit(saveClient)
+                    SecureField("Client secret", text: $clientSecret, prompt: Text("GOCSPX-…"))
+                        .onSubmit(saveClient)
+                    HStack {
+                        Button("Save") { saveClient() }
+                            .disabled(clientID.trimmingCharacters(in: .whitespaces) == store.config.extras.gmailClientID
+                                      && clientSecret == (Keychain.read(Keychain.clientSecret) ?? ""))
+                        Spacer()
+                        Button("Open Google Cloud Console") {
+                            NSWorkspace.shared.open(URL(string: "https://console.cloud.google.com/apis/credentials")!)
+                        }
+                    }
+                    DisclosureGroup("How to get these (about 3 minutes, once)", isExpanded: $showSetup) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("1. In Google Cloud, create a project and enable the **Gmail API**.")
+                            Text("2. Under **OAuth consent screen**, choose External and add your address as a test user.")
+                            Text("3. Under **Credentials**, create an **OAuth client ID** of type **Desktop app**.")
+                            Text("4. Paste its ID and secret here, then sign in.")
+                            Footnote("While the app is in Testing, Google signs you out every 7 days. Publishing it (no review needed for your own use) keeps you signed in. The secret is stored in your keychain.")
+                        }
+                        .font(.callout)
+                        .padding(.top, 4)
+                    }
+                } header: {
+                    Text("Your Google OAuth client")
+                } footer: {
+                    Footnote("SmartNotch ships no Google credentials of its own, so your mail never depends on anyone else's project.")
+                }
+            }
+
+            if store.config.extras.messages || store.config.extras.mail {
+                Section {
+                    Toggle("Show message text and subjects in alerts", isOn: store.binding(\.extras.alertPreviews))
+                    Footnote("Off: alerts only say who it's from. Hide the notch while sharing your screen under When & Where.")
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear {
+            clientID = store.config.extras.gmailClientID
+            clientSecret = Keychain.read(Keychain.clientSecret) ?? ""
+            showSetup = store.config.extras.gmailClientID.isEmpty
+        }
+    }
+
+    private func saveClient() {
+        let secret = clientSecret.trimmingCharacters(in: .whitespaces)
+        if secret.isEmpty { Keychain.delete(Keychain.clientSecret) } else { Keychain.write(secret, for: Keychain.clientSecret) }
+        let id = clientID.trimmingCharacters(in: .whitespaces)
+        if id == store.config.extras.gmailClientID {
+            // Same ID, new secret: re-apply so the provider picks the secret up.
+            (mail.provider as? GmailProvider)?.configure(clientID: "", onlyPrimary: store.config.extras.mailPrimaryOnly)
+            (mail.provider as? GmailProvider)?.configure(clientID: id, onlyPrimary: store.config.extras.mailPrimaryOnly)
+        } else {
+            store.edit { $0.extras.gmailClientID = id }
+        }
+    }
+}
+
+// MARK: AI Agents
+
+struct AgentsSettingsView: View {
+    @ObservedObject var store: ConfigStore
+
+    var body: some View {
+        Form {
+            Section {
+                FeatureToggle(title: "Show agent progress",
+                              detail: "See what your coding agents are doing, and when they're done.",
+                              symbol: "sparkles", isOn: store.binding(\.extras.agents)) {
+                    Toggle("Alert when an agent finishes or needs you", isOn: store.binding(\.extras.agentAlerts))
+                    Toggle("Add active agents to Rotating Info", isOn: store.binding(\.extras.agentsInRotation))
+                }
+            }
+            if store.config.extras.agents {
+                Section("Connect an agent") {
+                    LabeledContent("Claude Code") {
+                        Text("smartnotch agent install-hooks").font(.system(.body, design: .monospaced)).textSelection(.enabled)
+                    }
+                    LabeledContent("Anything else") {
+                        Text("smartnotch agent update --id … --title … --progress 0.4")
+                            .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                    }
+                    Footnote("Run these once in Terminal. Claude Code then reports on its own.")
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: General
+
+struct GeneralSettingsView: View {
+    @ObservedObject var store: ConfigStore
+    var showWelcome: () -> Void
+    @State private var launchAtLogin = LaunchAtLogin.isEnabled
+    @State private var launchError: String?
+    @State private var showAdvanced = false
+    @State private var confirmReset = false
+
+    var body: some View {
+        Form {
+            Section("Startup") {
+                Toggle("Launch at login", isOn: Binding(get: { launchAtLogin }, set: { on in
+                    launchError = LaunchAtLogin.set(on)
+                    launchAtLogin = LaunchAtLogin.isEnabled
+                }))
+                if let launchError { Text(launchError).font(.caption).foregroundStyle(.red) }
+                if LaunchAtLogin.needsApproval {
+                    Footnote("Approve SmartNotch in System Settings → General → Login Items.")
+                }
+                LabeledContent("Setup guide") {
+                    Button("Run Setup Again…", action: showWelcome)
+                }
+            }
+            Section("Updates") {
+                Toggle("Check for updates on launch", isOn: store.binding(\.behavior.autoCheckUpdates))
+            }
+            Section {
+                DisclosureGroup("Advanced", isExpanded: $showAdvanced) {
+                    ValueSlider(title: "System stats interval", value: store.binding(\.behavior.statsInterval), range: 0.5...10, step: 0.5) {
+                        String(format: "%.1f s", $0)
+                    }
+                    Footnote("Stats are only sampled while something on screen shows them.")
+                    TextField("Update feed URL", text: store.binding(\.behavior.updateFeedURL), prompt: Text("https://… (JSON)"))
+                    Footnote("A JSON feed like {\"version\":\"1.2.0\",\"url\":\"https://…\",\"notes\":\"…\"}. Leave empty to disable. SmartNotch notifies and opens the download page; it doesn't auto-install.")
+                    LabeledContent("Configuration file", value: store.url.path).textSelection(.enabled)
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([store.url]) }
+                }
+            }
+            if let w = store.loadWarning {
+                Section { Text(w).font(.caption).foregroundStyle(.orange) }
+            }
+            Section {
+                HStack {
+                    Spacer()
+                    Button("Reset All Settings…", role: .destructive) { confirmReset = true }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .confirmationDialog("Reset all settings to their defaults?", isPresented: $confirmReset) {
+            Button("Reset", role: .destructive) { store.resetToDefaults() }
+        } message: {
+            Text("Your layout, features and preferences go back to how they were on first launch.")
+        }
+    }
+}
+
+/// Keeps the hosting window's title and subtitle in step with the selected page.
+private struct WindowTitle: NSViewRepresentable {
+    var title: String
+    var subtitle: String
+
+    func makeNSView(context: Context) -> NSView { NSView() }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        let (title, subtitle) = (title, subtitle)
+        DispatchQueue.main.async {
+            view.window?.title = title
+            view.window?.subtitle = subtitle
         }
     }
 }

@@ -20,6 +20,9 @@ final class AppContext {
     let audio: AudioLevelService
     let updates = UpdateChecker()
     let agents: AgentStore
+    let lyrics: LyricsService
+    let messages: MessagesService
+    let mail: MailService
     /// nil while the shelf is switched off; created on demand so a disabled shelf touches no disk.
     private(set) var shelf: ShelfStore?
     private let shelfDirectory: URL
@@ -39,7 +42,9 @@ final class AppContext {
          statsProvider: StatsProvider? = nil, sharingDetector: ScreenSharingDetecting? = nil,
          calendarProvider: CalendarProvider? = nil, quoteProvider: QuoteProvider? = nil,
          shelfDirectory: URL = ShelfStore.defaultDirectory, activitySources: [TransientActivity.Kind: ActivityEventSource]? = nil,
-         audioLevelService: AudioLevelService? = nil, agentDirectory: AgentDirectory = .default) {
+         audioLevelService: AudioLevelService? = nil, agentDirectory: AgentDirectory = .default,
+         lyricsProvider: LyricsProvider? = nil, messagesProvider: MessagesProvider? = nil,
+         mailProvider: MailProvider? = nil) {
         configStore = ConfigStore(url: configURL)
         config = configStore.config
         plan = WingPlanner.plan(config: configStore.config, state: RuntimeState())
@@ -47,23 +52,51 @@ final class AppContext {
         stats = StatsService(provider: statsProvider ?? SystemStatsProvider())
         sharing = sharingDetector ?? ScreenCaptureKitSharingDetector()
         agents = AgentStore(directory: agentDirectory)
+        lyrics = LyricsService(provider: lyricsProvider ?? LRCLibLyricsProvider())
         audio = audioLevelService ?? AudioLevelService(provider: SystemAudioLevelProvider())
         calendar = CalendarService(provider: calendarProvider ?? EventKitCalendarProvider())
         market = MarketService(provider: quoteProvider ?? ChartQuoteProvider())
+        messages = MessagesService(provider: messagesProvider ?? ChatDBMessagesProvider())
+        mail = MailService(provider: mailProvider ?? GmailProvider())
         self.shelfDirectory = shelfDirectory
         let sources: [TransientActivity.Kind: ActivityEventSource] = activitySources
             ?? [.charging: ChargingActivitySource(), .bluetooth: BluetoothActivitySource(), .focus: FocusActivitySource(),
                 .volume: VolumeActivitySource(), .brightness: BrightnessActivitySource()]
         for (kind, source) in sources { activity.register(kind, source: source) }
+
+        // Lyrics strip: keep the playing song's lyrics loaded, and size the strip once they arrive.
+        // (Here rather than in start() because it touches no hardware.)
+        media.$nowPlaying
+            .receive(on: RunLoop.main)
+            .sink { [unowned self] _ in updateLyricsStrip() }
+            .store(in: &bag)
+        lyrics.$state
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [unowned self] _ in updateLyricsStrip() }
+            .store(in: &bag)
     }
 
     var widgetEnvironment: WidgetEnvironment {
         WidgetEnvironment(media: media, stats: stats, calendar: calendar, timer: timer, market: market,
                           activity: activity, camera: camera, audio: audio, agents: agents, shelf: shelf,
+                          lyrics: config.extras.lyrics ? lyrics : nil,
                           albumArtScale: config.behavior.albumArtScale,
                           rotationItems: rotationItems(),
                           rotationInterval: config.behavior.rotationInterval,
-                          openTab: { [weak self] tab in self?.expanded.selected = tab })
+                          openTab: { [weak self] tab in self?.expanded.selected = tab },
+                          messages: config.extras.messages ? messages : nil,
+                          mail: config.extras.mail ? mail : nil,
+                          setComposing: { [weak self] on in self?.setComposing(on) },
+                          openSettingsPage: { [weak self] page in self?.settingsWindow.show(page: page) })
+    }
+
+    /// A reply field in the notch took or lost the keyboard: hold the notch open while typing.
+    func setComposing(_ on: Bool) {
+        for c in coordinator.controllers.values where c.viewModel.phase == .expanded || !on {
+            if on { c.panel.makeKey() }
+            c.viewModel.send(.setHeld(on))
+        }
     }
 
     // MARK: Lifecycle
@@ -122,6 +155,16 @@ final class AppContext {
             activity.present(.timerDone(title: title))
         }
         activity.onChange = { [unowned self] a in runtime.activity = a; refreshWings() }
+        messages.onIncoming = { [unowned self] thread, msg in announce(thread, msg) }
+        mail.onArrival = { [unowned self] item in announce(item) }
+        expanded.$selected
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [unowned self] tab in
+                coordinator.controllers.values.forEach(applyExpandedSize)
+                if tab == .mail { mail.refresh() }
+            }
+            .store(in: &bag)
         configStore.$config
             .sink { [unowned self] in applyConfig($0) }
             .store(in: &bag)
@@ -141,6 +184,8 @@ final class AppContext {
         camera.setEnabled(false)
         audio.setActive(false)
         market.setEnabled(false)
+        messages.setEnabled(false)
+        mail.setEnabled(false)
         activity.setEnabled([])
         stats.setPinned([])
         fullscreen.stop()
@@ -176,6 +221,7 @@ final class AppContext {
         if !expanded.tabs.contains(expanded.selected), let first = expanded.tabs.first { expanded.selected = first }
 
         applyExtras(new)
+        updateLyricsStrip()
         updateRuleMonitors()
         media.setDemanded(Self.usesMedia(new))
         refreshWings()
@@ -187,6 +233,10 @@ final class AppContext {
         calendar.setEnabled(e.calendar)
         agents.setEnabled(e.agents)
         camera.setEnabled(e.mirror)
+        messages.setEnabled(e.messages)
+        (mail.provider as? GmailProvider)?.configure(clientID: e.gmailClientID.trimmingCharacters(in: .whitespaces),
+                                                      onlyPrimary: e.mailPrimaryOnly)
+        mail.setEnabled(e.mail)
 
         var kinds = Set<TransientActivity.Kind>()
         if e.chargingActivity { kinds.insert(.charging) }
@@ -196,8 +246,11 @@ final class AppContext {
         if e.brightnessActivity { kinds.insert(.brightness) }
         if e.timer { kinds.insert(.timer) }
         if e.agents && e.agentAlerts { kinds.insert(.agent) }
+        if e.messages && e.messageAlerts { kinds.insert(.message) }
+        if e.mail && e.mailAlerts { kinds.insert(.mail) }
         activity.setEnabled(kinds)
 
+        if !e.lyrics { lyrics.reset() }
         if !e.timer, timer.isActive { timer.reset() }
         if e.shelf, shelf == nil { shelf = ShelfStore(directory: shelfDirectory) }
         if !e.shelf { shelf = nil }
@@ -263,6 +316,8 @@ final class AppContext {
             case .timer: return c.extras.timer
             case .agents: return c.extras.agents
             case .mirror: return c.extras.mirror
+            case .messages: return c.extras.messages
+            case .mail: return c.extras.mail
             default: return true
             }
         }
@@ -316,14 +371,74 @@ final class AppContext {
 
     private func applyLiveState(to c: NotchWindowController) {
         configureShelf(on: c)
+        let vm = c.viewModel
+        c.panel.keyboardGate = { [weak self, weak vm] in
+            vm?.phase == .expanded && self?.expanded.currentTab.wantsTallLayout == true
+        }
+        applyExpandedSize(c)
         c.viewModel.accentColor = media.accent
         c.viewModel.setLayout {
             $0.leftWing = plan.leftWidth
             $0.rightWing = plan.rightWidth
             $0.dockHeight = Self.dockHeight(config)
+            $0.lyricsStrip = lyricsStripHeight
+            $0.lyricsStyle = config.extras.lyricsStripStyle
         }
         c.viewModel.send(.liveActivityChanged(plan.isLive))
         c.viewModel.send(.setPinned(lock.isLocked(c.displayID)))
+    }
+
+    /// Messages and Gmail open taller than the other tabs (the panel is 256 pt; the dock needs 46).
+    static func expandedHeight(for tab: ExpandedTab) -> CGFloat { tab.wantsTallLayout ? 204 : 180 }
+
+    private func applyExpandedSize(_ c: NotchWindowController) {
+        let h = Self.expandedHeight(for: expanded.currentTab)
+        c.viewModel.setLayout { $0.expandedSize.height = h }
+    }
+
+    // MARK: Messages & mail alerts
+
+    private var anyExpanded: Bool { coordinator.controllers.values.contains { $0.viewModel.phase == .expanded } }
+
+    private func announce(_ thread: ChatThread, _ msg: ChatMessage) {
+        let e = config.extras
+        guard e.messages, e.messageAlerts else { return }
+        activity.present(.message(from: thread.title, text: e.alertPreviews ? msg.preview : nil,
+                                  avatar: thread.avatar, isGroup: thread.isGroup))
+        messages.focusID = thread.id
+        // Clicking the alert opens straight onto the conversation.
+        if !anyExpanded, expanded.tabs.contains(.messages) { expanded.selected = .messages }
+    }
+
+    private func announce(_ item: MailItem) {
+        let e = config.extras
+        guard e.mail, e.mailAlerts else { return }
+        activity.present(.mail(from: item.sender, subject: e.alertPreviews ? item.subject : nil))
+        mail.focusID = item.id
+        if !anyExpanded, expanded.tabs.contains(.mail) { expanded.selected = .mail }
+    }
+
+    // MARK: Lyrics strip
+
+    static let lyricsStripHeight: CGFloat = 22
+    private(set) var lyricsStripHeight: CGFloat = 0
+
+    private var lyricsStripWanted: Bool { config.extras.lyrics && config.extras.lyricsStrip }
+
+    /// Loads lyrics for the playing song while the strip is on, and shows the strip only while
+    /// playing a song that has synced lyrics.
+    func updateLyricsStrip() {
+        let np = media.nowPlaying
+        if lyricsStripWanted, let np, np.isPlaying { lyrics.load(for: np) }
+        var height: CGFloat = 0
+        if lyricsStripWanted, np?.isPlaying == true, case .loaded(let l) = lyrics.state, l.isSynced {
+            height = Self.lyricsStripHeight
+        }
+        let style = config.extras.lyricsStripStyle
+        for c in coordinator.controllers.values {
+            c.viewModel.setLayout { $0.lyricsStrip = height; $0.lyricsStyle = style }
+        }
+        lyricsStripHeight = height
     }
 
     func injectSharingDetector(_ d: ScreenSharingDetecting) {

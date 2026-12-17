@@ -18,7 +18,7 @@ struct ExpandedContainer: View {
                 .frame(height: layout.notch.height)
             ZStack {
                 switch model.currentTab {
-                case .nowPlaying: NowPlayingExpandedView(media: env.media, artScale: env.albumArtScale)
+                case .nowPlaying: NowPlayingExpandedView(media: env.media, lyrics: env.lyrics, artScale: env.albumArtScale)
                 case .stats: StatsTab(stats: env.stats)
                 case .agents: AgentsTabView(store: env.agents)
                 case .shelf:
@@ -26,6 +26,12 @@ struct ExpandedContainer: View {
                 case .calendar: CalendarTabView(calendar: env.calendar)
                 case .timer: TimerTabView(timer: env.timer)
                 case .mirror: MirrorTabView(camera: env.camera)
+                case .messages:
+                    if let m = env.messages { MessagesTabView(messages: m, setComposing: env.setComposing) }
+                case .mail:
+                    if let m = env.mail {
+                        MailTabView(mail: m, setComposing: env.setComposing, openSettings: { env.openSettingsPage(.communication) })
+                    }
                 }
             }
             .id(model.currentTab)

@@ -78,8 +78,24 @@ static void schedule(void) {
     dispatch_resume(timer);
 }
 
+/// Exit as soon as SmartNotch does, however it ends (quit, crash, kill -9). The stream only writes
+/// when something changes, so without this a helper whose app died while music was paused would
+/// never hit the broken pipe and would run on, orphaned, forever.
+static dispatch_source_t parentWatch;
+static void exitWithParent(void) {
+    pid_t parent = getppid();
+    if (parent <= 1) exit(0);   // already orphaned
+    parentWatch = dispatch_source_create(DISPATCH_SOURCE_TYPE_PROC, (uintptr_t)parent, DISPATCH_PROC_EXIT,
+                                         dispatch_get_main_queue());
+    dispatch_source_set_event_handler(parentWatch, ^{ exit(0); });
+    dispatch_resume(parentWatch);
+    // The parent may have exited between getppid() and the source starting to watch.
+    if (getppid() != parent) exit(0);
+}
+
 void adapter_stream(void *interp, void *cv) {
     @autoreleasepool {
+        exitWithParent();
         if (!load()) { emit(@{@"error": @"MediaRemote unavailable"}); return; }
         RegisterNotes(dispatch_get_main_queue());
         NSArray *names = @[@"kMRMediaRemoteNowPlayingInfoDidChangeNotification",

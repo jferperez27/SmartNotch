@@ -47,6 +47,19 @@ enum ConfigMigrator {
             new["version"] = 2
             return new
         },
+        // v3 adds Messages and Gmail: insert them after Agents in a saved tab list (hidden until switched on).
+        2: { old in
+            var new = old
+            if var slots = new["slots"] as? [String: Any], var tabs = slots["expandedTabs"] as? [String] {
+                let missing = ["messages", "mail"].filter { !tabs.contains($0) }
+                let at = tabs.firstIndex(of: "agents").map { $0 + 1 } ?? tabs.count
+                tabs.insert(contentsOf: missing, at: at)
+                slots["expandedTabs"] = tabs
+                new["slots"] = slots
+            }
+            new["version"] = 3
+            return new
+        },
     ]
 
     static func decode(_ data: Data) throws -> DisplayConfig {

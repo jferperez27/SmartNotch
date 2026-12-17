@@ -10,7 +10,7 @@ extension KeyedDecodingContainer {
 
 /// Everything the user can configure, persisted as versioned JSON.
 struct DisplayConfig: Codable, Equatable {
-    static let currentVersion = 2
+    static let currentVersion = 3
 
     var version = DisplayConfig.currentVersion
     var preset: Preset = .ambient
@@ -52,7 +52,7 @@ struct DisplayConfig: Codable, Equatable {
         var expandedTabs: [ExpandedTab] = Slots.defaultTabs
 
         /// Tabs of features that are switched off are hidden automatically, so listing them all is safe.
-        static let defaultTabs: [ExpandedTab] = [.nowPlaying, .stats, .agents, .shelf, .calendar, .timer, .mirror]
+        static let defaultTabs: [ExpandedTab] = [.nowPlaying, .stats, .agents, .messages, .mail, .shelf, .calendar, .timer, .mirror]
 
         init() {}
         init(left: WidgetKind, right: WidgetKind, peek: WidgetKind, tabs: [ExpandedTab]) {
@@ -91,6 +91,12 @@ struct DisplayConfig: Codable, Equatable {
         case dock, inline
         var id: String { rawValue }
         var title: String { self == .dock ? "Floating bar below the notch" : "Inside the notch, beside the camera" }
+    }
+
+    enum LyricsStripStyle: String, Codable, CaseIterable, Identifiable {
+        case tab, pill
+        var id: String { rawValue }
+        var title: String { self == .tab ? "Tab attached to the notch" : "Floating pill below the notch" }
     }
 
     enum AccentSource: String, Codable, CaseIterable, Identifiable {
@@ -170,6 +176,26 @@ struct DisplayConfig: Codable, Equatable {
         var agentAlerts = true
         /// Add agents to the rotating widget while any are active.
         var agentsInRotation = true
+        /// Lyrics in the Now Playing tab (and the strip below, if on). On by default; it sends the
+        /// playing song's title, artist and album to lrclib.net.
+        var lyrics = true
+        /// With lyrics on: show the current line in a strip under the collapsed notch while playing.
+        /// This looks up every song that plays, not only when the lyrics panel is open.
+        var lyricsStrip = true
+        var lyricsStripStyle: LyricsStripStyle = .tab
+        /// iMessage conversations and replies (reads chat.db: needs Full Disk Access).
+        var messages = false
+        /// Gmail's unread inbox, with archive / star / reply (signs in with Google).
+        var mail = false
+        /// Pop the wings when a message or email arrives.
+        var messageAlerts = true
+        var mailAlerts = true
+        /// Show the text of a new message in the alert (off = just who it's from).
+        var alertPreviews = true
+        /// Only mail in Gmail's Primary category.
+        var mailPrimaryOnly = true
+        /// The user's own Google OAuth client ID ("Desktop app" type). Its secret is in the keychain.
+        var gmailClientID = ""
 
         init() {}
         init(from d: Decoder) throws {
@@ -188,6 +214,16 @@ struct DisplayConfig: Codable, Equatable {
             agents = try c.value(.agents, true)
             agentAlerts = try c.value(.agentAlerts, true)
             agentsInRotation = try c.value(.agentsInRotation, true)
+            lyrics = try c.value(.lyrics, true)
+            lyricsStrip = try c.value(.lyricsStrip, true)
+            lyricsStripStyle = try c.value(.lyricsStripStyle, .tab)
+            messages = try c.value(.messages, false)
+            mail = try c.value(.mail, false)
+            messageAlerts = try c.value(.messageAlerts, true)
+            mailAlerts = try c.value(.mailAlerts, true)
+            alertPreviews = try c.value(.alertPreviews, true)
+            mailPrimaryOnly = try c.value(.mailPrimaryOnly, true)
+            gmailClientID = try c.value(.gmailClientID, "")
         }
     }
 
@@ -213,7 +249,7 @@ struct DisplayConfig: Codable, Equatable {
             return (Slots(left: .nowPlayingArt, right: .visualizer, peek: .nowPlayingTitle, tabs: Slots.defaultTabs),
                     Rules(wingsOnlyWhilePlaying: true))
         case .monitor:
-            return (Slots(left: .cpu, right: .network, peek: .nowPlayingTitle, tabs: [.stats, .nowPlaying, .agents, .shelf, .calendar, .timer]),
+            return (Slots(left: .cpu, right: .network, peek: .nowPlayingTitle, tabs: [.stats, .nowPlaying, .agents, .messages, .mail, .shelf, .calendar, .timer]),
                     Rules(wingsOnlyWhilePlaying: false))
         case .minimal:
             return (Slots(left: .none, right: .none, peek: .nowPlayingTitle, tabs: Slots.defaultTabs),

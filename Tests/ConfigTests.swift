@@ -87,7 +87,7 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertEqual(c.version, DisplayConfig.currentVersion)
         XCTAssertEqual(c.slots.leftWing, .cpu)
         XCTAssertEqual(c.slots.rightWing, .network)
-        XCTAssertEqual(c.slots.expandedTabs, [.stats, .agents, .nowPlaying], "v0 → v1 → v2 adds Agents after Stats")
+        XCTAssertEqual(c.slots.expandedTabs, [.stats, .agents, .messages, .mail, .nowPlaying], "v0 → v2 adds Agents after Stats; v3 adds Messages and Gmail after it")
         XCTAssertFalse(c.rules.wingsOnlyWhilePlaying)
         XCTAssertEqual(c.preset, .custom)
     }

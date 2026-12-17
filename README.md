@@ -4,8 +4,8 @@
 
 **Your MacBook's notch, turned into a quiet, live info surface.**
 
-What's playing, how your Mac is doing, what your AI agents are up to, and what's next,
-right where your eyes already are, without opening a window.
+What's playing (and the words to it), how your Mac is doing, what your AI agents are up to, your
+messages and inbox, and what's next, right where your eyes already are, without opening a window.
 
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-black?logo=apple)
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI-orange?logo=swift)
@@ -40,6 +40,20 @@ notch briefly peeks with the new track, the app it's coming from, and a live vis
   <img src="docs/images/peek.png" alt="A hover peek showing the playing app's icon, NOW PLAYING label, a visualizer, and the track title and artist" width="680">
 </p>
 
+### Lyrics, in time with the song
+
+Open the lyrics column in Now Playing and the words scroll along with the track. Turn on the
+lyrics strip and the current line also sits in a small tab under the collapsed notch while music
+plays, so you can follow along without opening anything. Lyrics come from
+[LRCLIB](https://lrclib.net), a free, open lyrics database.
+
+<p align="center">
+  <img src="docs/images/lyrics.png" alt="Now Playing expanded with album art, controls and a synced lyrics column showing the current and next line" width="820">
+</p>
+<p align="center">
+  <img src="docs/images/lyrics-strip.png" alt="The collapsed notch with album art and a visualizer, and the current lyric line in a small tab underneath" width="680">
+</p>
+
 ### Always on, always changing
 
 Turn on **ambient mode** and the notch stays open as a slim strip while you work. Album art and
@@ -58,6 +72,23 @@ long it's been running. When an agent finishes or needs your input, the notch te
 
 <p align="center">
   <img src="docs/images/agents.png" alt="The Agents tab listing three agents with progress rings, current steps, progress like 3/7 and 62%, and elapsed time" width="820">
+</p>
+
+### Messages and Gmail
+
+Read and answer iMessages and texts without switching apps: conversations show up with contact
+names and unread counts, and you can reply right from the notch. Connect Gmail to see your unread
+inbox (Primary only, if you like), and archive, star, mark as read or reply in a click. When a
+new message or email arrives, the notch shows who it's from, with a preview if you want one.
+
+Both are off until you switch them on in Settings → Messages & Mail.
+
+<p align="center">
+  <img src="docs/images/messages.png" alt="The Messages tab listing conversations with avatars, an unread badge and the latest message, with a reply field underneath" width="820">
+  <img src="docs/images/mail.png" alt="The Gmail tab with an unread inbox list on the left and the selected email on the right with Archive, Read and Reply buttons" width="820">
+</p>
+<p align="center">
+  <img src="docs/images/alerts.png" alt="Alerts in the notch strip for a new iMessage and a new email, each showing the sender and a preview" width="620">
 </p>
 
 ### System stats
@@ -82,7 +113,7 @@ metric to the strip beside the notch.
 </p>
 
 **Live activities** flash in the strip for a moment: charger connected, AirPods connected (with
-battery), volume and brightness changes, Focus on/off, and agents finishing.
+battery), volume and brightness changes, Focus on/off, new messages and email, and agents finishing.
 
 Also included: a **calendar** with one-click meeting joins for Zoom, Meet and Teams links, a
 **market ticker** (gold futures by default, any symbol you like), a **Mirror** that uses the front
@@ -92,9 +123,10 @@ on one display or all of them.
 ## Make it yours
 
 A first-launch setup walks you through picking a look, and everything can be changed later in
-Settings: what each side of the notch shows (drag and drop), what the rotating slot cycles
-through and how fast, album-art size, hover timing, which tabs appear and in what order, and
-which displays show the notch (displays without a notch get a pill instead).
+Settings, organized by task in a sidebar with search: what each side of the notch shows (drag and
+drop), what the rotating slot cycles through and how fast, album-art size, lyrics, hover timing,
+which tabs appear and in what order, and which displays show the notch (displays without a notch
+get a pill instead). A live preview shows each change as you make it.
 
 <p align="center">
   <img src="docs/images/welcome.png" alt="The setup window with a live preview of the notch and preset choices: Ambient, Monitor and Minimal" width="560">
@@ -108,7 +140,7 @@ target, and Intel builds but is untested. There are two ways to install it.
 
 ### Download the app
 
-1. Download **SmartNotch-x.y.z.zip** from the [latest release](https://github.com/jferperez27/smartnotch/releases/latest)
+1. Download **SmartNotch-x.y.z.zip** from the [latest release](https://github.com/jferperez27/SmartNotch/releases/latest)
    and unzip it.
 2. Move **SmartNotch.app** into your **Applications** folder.
 3. The app isn't notarized by Apple, so macOS blocks it the first time. Open Terminal and run:
@@ -129,8 +161,8 @@ Building on your own Mac needs Xcode 16 or newer. There's nothing to unblock aft
 also get the `smartnotch` command.
 
 ```sh
-git clone https://github.com/jferperez27/smartnotch.git
-cd smartnotch
+git clone https://github.com/jferperez27/SmartNotch.git
+cd SmartNotch
 ./install.sh
 ```
 
@@ -176,6 +208,29 @@ smartnotch agent update --id build --name Build --title "Release build" --progre
 smartnotch agent done --id build
 ```
 
+### Connect Gmail
+
+SmartNotch doesn't ship any Google credentials and nothing goes through a server of ours: it talks
+to Gmail directly with an OAuth client that you create, once, in about three minutes.
+
+1. In the [Google Cloud Console](https://console.cloud.google.com/), create a project and enable
+   the **Gmail API**.
+2. Under **OAuth consent screen**, choose **External** and add your own address as a test user.
+3. Under **Credentials**, create an **OAuth client ID** of type **Desktop app**.
+4. In SmartNotch, open Settings → Messages & Mail, paste the client ID and secret, and click
+   **Sign in with Google**.
+
+While the Google app is in *Testing*, Google signs you out every 7 days. Publishing it (no review
+is needed for your own use) keeps you signed in. The client secret and your sign-in are stored
+in your keychain.
+
+### Connect Messages
+
+Turn on Messages in Settings → Messages & Mail and add SmartNotch under System Settings → Privacy
+& Security → **Full Disk Access**. SmartNotch only ever reads the Messages database; it never
+writes to it. Replies are sent through the Messages app, so macOS asks once for permission to
+control it. Contacts access is optional and only used to show names instead of numbers.
+
 ## Using it
 
 - **Hover** the notch to peek; **click** (or keep hovering) to expand.
@@ -188,6 +243,10 @@ smartnotch agent done --id build
 SmartNotch runs entirely on your Mac and has no accounts, analytics or telemetry. It makes
 network requests only for features you turn on:
 
+- **Lyrics**: sends the playing song's title, artist, album and length to
+  [lrclib.net](https://lrclib.net) to look up its lyrics. On by default; turn it off in
+  Settings → Music & Lyrics.
+- **Gmail**: talks only to Google's own sign-in and Gmail APIs, using your own OAuth client.
 - **Market ticker**: fetches quotes for your symbol from a public quote feed.
 - **Update checker**: only if you set a feed URL in Settings.
 - **Public IP**: only when you click *Show* in the network stats.
@@ -202,8 +261,12 @@ macOS asks for a permission only when you enable a feature that needs it:
 | Focus | Showing Focus turning on and off |
 | Camera | Mirror |
 | Screen Recording | Audio-reactive visualizer and hiding the notch during screen sharing |
+| Full Disk Access | Reading your Messages conversations (read-only) |
+| Contacts | Showing names in Messages instead of phone numbers |
+| Automation (Messages) | Sending replies through the Messages app |
 
 Settings, the shelf and agent status are stored in `~/Library/Application Support/SmartNotch/`.
+Your Google client secret and sign-in are kept in the macOS keychain.
 
 ## Uninstall
 
@@ -225,6 +288,11 @@ If you installed the Claude Code hooks, run `smartnotch agent uninstall-hooks` f
 - **Nothing shows up when music plays.** Make sure the player reports to macOS (it appears in
   Control Center's Now Playing). SmartNotch restarts its Now Playing helper automatically if it
   stops, including after sleep.
+- **Messages says Full Disk Access is off.** Add SmartNotch in System Settings → Privacy &
+  Security → Full Disk Access (use the **+** button if it isn't listed). SmartNotch notices the
+  change by itself; no restart needed.
+- **No lyrics for a song.** LRCLIB doesn't have every track, especially new or very obscure ones.
+  SmartNotch hides the lyrics column for songs it can't find.
 - **The notch doesn't line up on an external display.** Displays without a hardware notch get a
   pill at the top center; you can turn it off per display in Settings → Displays.
 - **Build fails.** Open Xcode once to accept the license and finish installing components, then
@@ -245,7 +313,7 @@ with no third-party dependencies. The project uses folder-synced groups, so new 
 ## Contributing
 
 Issues and pull requests are welcome. Please include a test with behavior changes; most logic
-(state machine, geometry, stats math, parsers, agent mapping) is plain Swift that's easy to unit
+(state machine, geometry, stats math, parsers, lyrics sync, agent mapping) is plain Swift that's easy to unit
 test.
 
 ## Acknowledgments

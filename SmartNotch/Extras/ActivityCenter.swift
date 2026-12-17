@@ -51,5 +51,5 @@ final class ActivityCenter: ObservableObject {
 }
 
 extension TransientActivity.Kind {
-    static let allCasesList: [TransientActivity.Kind] = [.charging, .bluetooth, .focus, .timer, .volume, .brightness, .agent]
+    static let allCasesList: [TransientActivity.Kind] = [.charging, .bluetooth, .focus, .timer, .volume, .brightness, .agent, .message, .mail]
 }

@@ -12,6 +12,10 @@ enum TransientActivity: Equatable {
     case brightness(percent: Int)
     /// An agent finished, failed, or needs you.
     case agent(name: String, title: String?, state: AgentStatus.State)
+    /// A new iMessage / text. `text` is nil when previews are off.
+    case message(from: String, text: String?, avatar: Data?, isGroup: Bool)
+    /// A new email in the Gmail inbox. `subject` is nil when previews are off.
+    case mail(from: String, subject: String?)
 
     var duration: TimeInterval {
         switch self {
@@ -22,6 +26,8 @@ enum TransientActivity: Equatable {
         case .volume: return 1.4
         case .brightness: return 1.4
         case .agent(_, _, let state): return state == .waiting ? 6 : 4.5
+        case .message: return 5
+        case .mail: return 5
         }
     }
 
@@ -35,6 +41,8 @@ enum TransientActivity: Equatable {
         case .volume: return (46, 110)
         case .brightness: return (46, 110)
         case .agent: return (58, 160)
+        case .message: return (58, 190)
+        case .mail: return (58, 190)
         }
     }
 
@@ -47,10 +55,12 @@ enum TransientActivity: Equatable {
         case .volume: return .volume
         case .brightness: return .brightness
         case .agent: return .agent
+        case .message: return .message
+        case .mail: return .mail
         }
     }
 
-    enum Kind: String { case charging, bluetooth, focus, timer, volume, brightness, agent }
+    enum Kind: String { case charging, bluetooth, focus, timer, volume, brightness, agent, message, mail }
 }
 
 /// A source of transient activities. Must do nothing (no observers, no timers) until `start()`.

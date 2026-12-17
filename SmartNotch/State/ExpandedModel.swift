@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum ExpandedTab: String, Codable, CaseIterable, Identifiable {
-    case nowPlaying, stats, agents, shelf, calendar, timer, mirror
+    case nowPlaying, stats, agents, messages, mail, shelf, calendar, timer, mirror
     var id: String { rawValue }
 
     var title: String {
@@ -13,6 +13,8 @@ enum ExpandedTab: String, Codable, CaseIterable, Identifiable {
         case .timer: return "Timer"
         case .mirror: return "Mirror"
         case .agents: return "Agents"
+        case .messages: return "Messages"
+        case .mail: return "Gmail"
         }
     }
     var symbol: String {
@@ -24,8 +26,13 @@ enum ExpandedTab: String, Codable, CaseIterable, Identifiable {
         case .timer: return "timer"
         case .mirror: return "camera"
         case .agents: return "sparkles"
+        case .messages: return "message.fill"
+        case .mail: return "envelope.fill"
         }
     }
+
+    /// Conversations and mail need room for a list plus a reply box, so their notch opens taller.
+    var wantsTallLayout: Bool { self == .messages || self == .mail }
 }
 
 /// Tab list and selection for the expanded view, shared by every display.

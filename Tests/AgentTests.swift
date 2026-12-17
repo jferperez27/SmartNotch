@@ -194,12 +194,12 @@ final class AgentConfigTests: XCTestCase {
     func testMigrationAddsAgentsTabAfterStats() throws {
         let v1 = #"{"version":1,"slots":{"expandedTabs":["nowPlaying","stats","shelf"]}}"#
         let c = try ConfigMigrator.decode(Data(v1.utf8))
-        XCTAssertEqual(c.slots.expandedTabs, [.nowPlaying, .stats, .agents, .shelf])
-        XCTAssertEqual(c.version, 2)
+        XCTAssertEqual(c.slots.expandedTabs, [.nowPlaying, .stats, .agents, .messages, .mail, .shelf])
+        XCTAssertEqual(c.version, DisplayConfig.currentVersion)
     }
 
     func testMigrationLeavesV2Alone() throws {
-        let v2 = #"{"version":2,"slots":{"expandedTabs":["nowPlaying"]}}"#
+        let v2 = #"{"version":3,"slots":{"expandedTabs":["nowPlaying"]}}"#
         XCTAssertEqual(try ConfigMigrator.decode(Data(v2.utf8)).slots.expandedTabs, [.nowPlaying], "a later removal sticks")
     }
 

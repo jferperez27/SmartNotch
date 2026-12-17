@@ -13,10 +13,18 @@ struct WidgetEnvironment {
     let agents: AgentStore
     /// nil while the shelf is switched off.
     let shelf: ShelfStore?
+    /// nil while lyrics are switched off.
+    var lyrics: LyricsService? = nil
     var albumArtScale: Double = 1.0
     var rotationItems: [WidgetKind] = [.nowPlayingTitle, .memory, .nextEvent]
     var rotationInterval: Double = 5
     var openTab: (ExpandedTab) -> Void = { _ in }
+    /// nil while Messages / Gmail are switched off.
+    var messages: MessagesService? = nil
+    var mail: MailService? = nil
+    /// A text field in the notch gained (true) or lost keyboard focus: holds the notch open.
+    var setComposing: (Bool) -> Void = { _ in }
+    var openSettingsPage: (SettingsPage) -> Void = { _ in }
 }
 
 /// One metric pinned into a wing: value + sparkline, units always shown.

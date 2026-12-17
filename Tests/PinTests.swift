@@ -68,11 +68,12 @@ final class DockLayoutTests: XCTestCase {
         XCTAssertEqual(l.accessoryHeight(for: .expanded), 0, "inline tabs: no dock")
     }
 
-    func testExpandedPlusDockFitsThePanel() {
+    @MainActor func testExpandedPlusDockFitsThePanel() {
         var l = NotchLayout(notch: CGSize(width: 200, height: 37))
         l.dockHeight = 38
+        let panelHeight = NotchWindowController.panelSize.height
         XCTAssertLessThanOrEqual(l.bodySize(for: .expanded).height + l.accessoryHeight(for: .expanded),
-                                 NotchWindowController.panelSize.height - 8, "room left for the dock's shadow")
+                                 panelHeight - 8, "room left for the dock's shadow")
     }
 
     func testTabPlacementDefaultsToDockAndRoundTrips() throws {

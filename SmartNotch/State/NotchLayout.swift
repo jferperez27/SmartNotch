@@ -12,6 +12,12 @@ struct NotchLayout: Equatable {
     /// Height of the floating tab dock shown under the expanded notch (0 = tabs stay inline).
     var dockHeight: CGFloat = 0
     var dockGap: CGFloat = 8
+    /// The current lyric, hung under the collapsed wings (0 = hidden). It sits outside the body, like
+    /// the dock, so it never widens the wings or counts as hovering the notch.
+    var lyricsStrip: CGFloat = 0
+    var lyricsStyle: DisplayConfig.LyricsStripStyle = .tab
+    /// Gap between the wings and a floating lyric pill.
+    static let lyricsPillGap: CGFloat = 6
 
     /// Visible black body (excludes the concave-flare overhang added by the top radius).
     func bodySize(for phase: NotchPhase) -> CGSize {
@@ -55,6 +61,19 @@ struct NotchLayout: Equatable {
     /// Extra height below the body that still belongs to the notch (the dock), per phase.
     func accessoryHeight(for phase: NotchPhase) -> CGFloat {
         phase == .expanded && dockHeight > 0 ? dockGap + dockHeight : 0
+    }
+
+    /// Concave flare where a lyric tab meets the wings' bottom edge.
+    static let lyricsTabFlare: CGFloat = 6
+
+    /// Widest the lyric's text box may get. A tab must stay on the wings' flat bottom edge (clear of
+    /// their rounded corners, flares included); a pill only needs a little air at each end.
+    var lyricsMaxWidth: CGFloat {
+        let body = bodySize(for: .wings).width
+        switch lyricsStyle {
+        case .tab: return max(notch.width * 0.6, body - 2 * (NotchMotion.hardwareBottomRadius + Self.lyricsTabFlare + 6))
+        case .pill: return max(notch.width, body - 16)
+        }
     }
 
     /// Full frame width including the concave flares at the top corners.

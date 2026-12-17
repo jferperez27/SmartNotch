@@ -4,18 +4,31 @@ import SwiftUI
 @MainActor
 final class SettingsWindowController {
     private var window: NSWindow?
+    private var pendingPage: SettingsPage?
     private unowned let context: AppContext
 
     init(context: AppContext) { self.context = context }
 
-    func show() {
+    /// Opens Settings, on `page` if given (rebuilding the window so it starts there).
+    func show(page: SettingsPage? = nil) {
+        if let page, window != nil {
+            window?.close()
+            window = nil
+            pendingPage = page
+        } else if let page {
+            pendingPage = page
+        }
         if window == nil {
-            let w = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 792, height: 672),
-                             styleMask: [.titled, .closable, .miniaturizable],
-                             backing: .buffered, defer: false)
-            w.title = "SmartNotch Settings"
+            let start = SettingsPage.layout
+            let host = NSHostingController(rootView: SettingsView(context: context, initialPage: pendingPage ?? start))
+            pendingPage = nil
+            // Let SwiftUI drive the toolbar (sidebar search) of this AppKit window; SettingsView sets
+            // the title and subtitle itself.
+            host.sceneBridgingOptions = [.toolbars]
+            let w = NSWindow(contentViewController: host)
+            w.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
+            w.toolbarStyle = .unified
             w.isReleasedWhenClosed = false
-            w.contentView = NSHostingView(rootView: SettingsView(context: context))
             w.center()
             window = w
         }

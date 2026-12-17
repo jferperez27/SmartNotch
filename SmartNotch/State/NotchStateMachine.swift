@@ -60,6 +60,8 @@ enum NotchEvent: Equatable {
     case collapseNow
     /// Lock the expanded view open (true) or release it (false).
     case setPinned(Bool)
+    /// Hold the expanded view open while something inside it has keyboard focus (typing a reply).
+    case setHeld(Bool)
 }
 
 enum NotchEffect: Hashable {
@@ -78,6 +80,9 @@ struct NotchStateMachine: Equatable {
     var ambientMode = false
     /// Locked open: leaving the notch, toasts ending and `collapseNow` don't close it.
     private(set) var isPinned = false
+    /// Held open while typing: like a pin, but not shown on the lock button and released on its own.
+    private(set) var isHeld = false
+    private var staysOpen: Bool { isPinned || isHeld }
     var timing: HoverTiming
 
     init(timing: HoverTiming = HoverTiming()) { self.timing = timing }
@@ -108,7 +113,7 @@ struct NotchStateMachine: Equatable {
             guard isHovering else { return [] }
             isHovering = false
             var fx: [NotchEffect] = [.cancel(.peekDwell), .cancel(.expandDwell)]
-            if phase >= .peek, !isPinned { fx.append(.schedule(.collapse, after: timing.collapseDelay)) }
+            if phase >= .peek, !staysOpen { fx.append(.schedule(.collapse, after: timing.collapseDelay)) }
             return fx
 
         case .click:
@@ -127,7 +132,7 @@ struct NotchStateMachine: Equatable {
             case .expandDwell:
                 if isHovering, timing.hoverExpands, phase < .expanded { phase = .expanded }
             case .collapse, .transientPeekEnd:
-                if !isHovering, !isPinned, phase > restPhase { phase = restPhase }
+                if !isHovering, !staysOpen, phase > restPhase { phase = restPhase }
             }
             return []
 
@@ -146,7 +151,7 @@ struct NotchStateMachine: Equatable {
             return NotchTimer.allCases.map { .cancel($0) }
 
         case .collapseNow:
-            if !isPinned { phase = restPhase }
+            if !staysOpen { phase = restPhase }
             return NotchTimer.allCases.map { .cancel($0) }
 
         case .setPinned(let on):
@@ -157,7 +162,13 @@ struct NotchStateMachine: Equatable {
                 return [.cancel(.peekDwell), .cancel(.expandDwell), .cancel(.collapse), .cancel(.transientPeekEnd)]
             }
             // Released while the cursor is elsewhere: close after the usual delay.
-            return isHovering ? [] : [.schedule(.collapse, after: timing.collapseDelay)]
+            return isHovering || isHeld ? [] : [.schedule(.collapse, after: timing.collapseDelay)]
+
+        case .setHeld(let on):
+            guard on != isHeld else { return [] }
+            isHeld = on
+            if on { return phase == .expanded ? [.cancel(.collapse)] : [] }
+            return isHovering || isPinned || phase < .peek ? [] : [.schedule(.collapse, after: timing.collapseDelay)]
         }
     }
 }

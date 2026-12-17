@@ -17,6 +17,7 @@ final class NotchWindowController {
     var hapticsEnabled = true
     /// When true, dragging files over the notch expands it so they can be dropped on the shelf.
     var fileDragEnabled = false
+    private var keyObserver: NSObjectProtocol?
 
     init(metrics: NotchMetrics, content: NotchContentFactory, timing: HoverTiming) {
         self.metrics = metrics
@@ -36,7 +37,11 @@ final class NotchWindowController {
             if new == .expanded, old != .expanded, hapticsEnabled {
                 NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
             }
+            if old == .expanded, new != .expanded { releaseKeyboardAfterCollapse() }
             tracker.evaluate()
+        }
+        keyObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.viewModel.send(.setHeld(false)) }
         }
         tracker.hotRect = { [weak self] in self?.currentHotRect() ?? .zero }
         tracker.onInsideChanged = { [weak self] inside in
@@ -88,7 +93,18 @@ final class NotchWindowController {
         panel.sharingType = on ? .none : .readOnly
     }
 
+    /// Typing in the notch makes the panel key; once it has closed, the keyboard goes back.
+    private func releaseKeyboardAfterCollapse() {
+        guard panel.isKeyWindow else { return }
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 450_000_000)   // after the shape has closed: no visible flicker
+            guard let self, viewModel.phase != .expanded else { return }
+            panel.giveUpKeyboard()
+        }
+    }
+
     func close() {
+        if let keyObserver { NotificationCenter.default.removeObserver(keyObserver) }
         tracker.stop()
         panel.orderOut(nil)
         panel.contentView = nil

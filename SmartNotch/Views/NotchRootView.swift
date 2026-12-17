@@ -51,6 +51,17 @@ struct NotchRootView: View {
                     .transition(.dockReveal)
             }
         }
+        .overlay(alignment: .top) {
+            // Centered under the wings' body, which shifts when they're lopsided (an agent alert is
+            // 58 pt left, 160 pt right). Following it keeps a tab on the body's flat bottom edge.
+            if model.contentPhase == .wings, model.shapePhase == .wings, model.layout.lyricsStrip > 0 {
+                let l = model.layout
+                model.content.lyrics(l)
+                    .padding(.top, l.notch.height + (l.lyricsStyle == .pill ? NotchLayout.lyricsPillGap : 0))
+                    .offset(x: model.xOffset)
+                    .transition(.dockReveal)
+            }
+        }
         .ignoresSafeArea(edges: ignoresSafeArea ? .all : [])
     }
 }
@@ -62,6 +73,8 @@ struct NotchContentFactory {
     var expanded: (NotchLayout) -> AnyView
     /// The floating tab dock under the expanded notch (shown when `layout.dockHeight > 0`).
     var dock: (NotchLayout) -> AnyView = { _ in AnyView(EmptyView()) }
+    /// The current lyric under the collapsed wings (shown when `layout.lyricsStrip > 0`).
+    var lyrics: (NotchLayout) -> AnyView = { _ in AnyView(EmptyView()) }
 }
 
 extension NotchContentFactory {

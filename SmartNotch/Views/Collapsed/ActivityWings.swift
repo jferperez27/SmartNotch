@@ -30,6 +30,14 @@ struct ActivityWings: View {
                 Image(systemName: state == .waiting ? "hand.raised.fill" : state == .failed ? "exclamationmark" : "checkmark")
                     .font(.system(size: 9, weight: .heavy)).foregroundStyle(.black)
             }
+        case .message(let from, _, let avatar, let isGroup):
+            ChatAvatar(thread: ChatThread(id: "", title: from, groupName: nil, isGroup: isGroup, handles: [], service: .iMessage,
+                                          messages: [], unread: 0, avatar: avatar), size: 22, badge: false)
+        case .mail:
+            ZStack {
+                Circle().fill(MailColors.gmail).frame(width: 22, height: 22)
+                Image(systemName: "envelope.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+            }
         }
     }
 
@@ -86,6 +94,18 @@ struct ActivityWings: View {
                 Text(state == .waiting ? "\(name) needs you" : state == .failed ? "\(name) failed" : "\(name) finished")
                     .font(.notch(9, .medium))
                     .foregroundStyle(state == .waiting ? StatTone.warn : .white.opacity(0.55)).lineLimit(1)
+            }
+            .frame(maxWidth: layout.rightWing - 14, alignment: .leading)
+        case .message(let from, let text, _, _):
+            VStack(alignment: .leading, spacing: 0) {
+                Text(from).font(.notch(11, .semibold)).lineLimit(1)
+                Text(text ?? "New message").font(.notch(9, .medium)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+            }
+            .frame(maxWidth: layout.rightWing - 14, alignment: .leading)
+        case .mail(let from, let subject):
+            VStack(alignment: .leading, spacing: 0) {
+                Text(from).font(.notch(11, .semibold)).lineLimit(1)
+                Text(subject ?? "New email").font(.notch(9, .medium)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
             }
             .frame(maxWidth: layout.rightWing - 14, alignment: .leading)
         }

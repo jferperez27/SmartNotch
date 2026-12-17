@@ -1,0 +1,13 @@
+#!/bin/zsh
+# SmartNotch dispatcher: makes `run smartnotch` work as a single command.
+# Only handles the 'smartnotch' subcommand; anything else is passed to a real `run` if one
+# exists further along PATH, otherwise it prints usage.
+if [[ "$1" == "smartnotch" ]]; then
+  exec smartnotch "${@:2}"
+fi
+# Fall through to any other `run` on PATH (excluding this one).
+me="${0:A}"
+for cand in ${(s/:/)PATH}/run; do
+  [[ -x "$cand" && "${cand:A}" != "$me" ]] && exec "$cand" "$@"
+done
+echo "usage: run smartnotch [build|quit|restart]"; exit 1

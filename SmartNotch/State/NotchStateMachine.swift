@@ -1,0 +1,165 @@
+import Foundation
+
+/// The four visual states of the notch, ordered by how much room they take.
+enum NotchPhase: Int, CaseIterable, Comparable, Codable, CustomStringConvertible {
+    case idle, wings, peek, expanded
+
+    static func < (a: NotchPhase, b: NotchPhase) -> Bool { a.rawValue < b.rawValue }
+
+    var description: String {
+        switch self {
+        case .idle: return "idle"
+        case .wings: return "wings"
+        case .peek: return "peek"
+        case .expanded: return "expanded"
+        }
+    }
+}
+
+struct HoverTiming: Codable, Equatable {
+    /// Cursor must dwell this long before the notch peeks. Filters out fast passes to the menu bar.
+    var peekDwell: TimeInterval = 0.12
+    /// Total dwell (from entering) before hover alone expands the notch.
+    var expandDwell: TimeInterval = 0.35
+    var collapseDelay: TimeInterval = 0.4
+    var hoverExpands: Bool = true
+    /// When false (no peek widget configured) hovering goes straight to expanded.
+    var peekEnabled: Bool = true
+
+    init() {}
+    init(peekDwell: TimeInterval, expandDwell: TimeInterval, collapseDelay: TimeInterval,
+         hoverExpands: Bool, peekEnabled: Bool = true) {
+        self.peekDwell = peekDwell; self.expandDwell = expandDwell; self.collapseDelay = collapseDelay
+        self.hoverExpands = hoverExpands; self.peekEnabled = peekEnabled
+    }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        peekDwell = try c.value(.peekDwell, 0.12)
+        expandDwell = try c.value(.expandDwell, 0.35)
+        collapseDelay = try c.value(.collapseDelay, 0.4)
+        hoverExpands = try c.value(.hoverExpands, true)
+        peekEnabled = try c.value(.peekEnabled, true)
+    }
+}
+
+enum NotchTimer: Hashable {
+    case peekDwell, expandDwell, collapse, transientPeekEnd
+}
+
+enum NotchEvent: Equatable {
+    case hoverEntered
+    case hoverExited
+    case click
+    case timerFired(NotchTimer)
+    /// A live activity (media playing, timer running...) wants the wings visible.
+    case liveActivityChanged(Bool)
+    /// Peek without hover (e.g. a track-change toast), then fall back.
+    case transientPeek(duration: TimeInterval)
+    /// Debug / settings preview: jump straight to a phase.
+    case forcePhase(NotchPhase)
+    case collapseNow
+    /// Lock the expanded view open (true) or release it (false).
+    case setPinned(Bool)
+}
+
+enum NotchEffect: Hashable {
+    case schedule(NotchTimer, after: TimeInterval)
+    case cancel(NotchTimer)
+}
+
+/// Pure value-type state machine. It owns no timers: it returns effects and the view model
+/// executes them, which keeps every transition deterministic and unit-testable.
+struct NotchStateMachine: Equatable {
+    private(set) var phase: NotchPhase = .idle
+    private(set) var isHovering = false
+    var isHoveringNow: Bool { isHovering }
+    private(set) var hasLiveActivity = false
+    /// Ambient mode: rest as the wings strip instead of collapsing to the bare notch.
+    var ambientMode = false
+    /// Locked open: leaving the notch, toasts ending and `collapseNow` don't close it.
+    private(set) var isPinned = false
+    var timing: HoverTiming
+
+    init(timing: HoverTiming = HoverTiming()) { self.timing = timing }
+
+    var restPhase: NotchPhase { (ambientMode || hasLiveActivity) ? .wings : .idle }
+
+    @discardableResult
+    mutating func handle(_ event: NotchEvent) -> [NotchEffect] {
+        switch event {
+        case .hoverEntered:
+            guard !isHovering else { return [] }
+            isHovering = true
+            var fx: [NotchEffect] = [.cancel(.collapse), .cancel(.transientPeekEnd)]
+            switch phase {
+            case .expanded:
+                break
+            case .peek:
+                if timing.hoverExpands {
+                    fx.append(.schedule(.expandDwell, after: max(0.05, timing.expandDwell - timing.peekDwell)))
+                }
+            case .idle, .wings:
+                if timing.peekEnabled { fx.append(.schedule(.peekDwell, after: timing.peekDwell)) }
+                if timing.hoverExpands { fx.append(.schedule(.expandDwell, after: timing.expandDwell)) }
+            }
+            return fx
+
+        case .hoverExited:
+            guard isHovering else { return [] }
+            isHovering = false
+            var fx: [NotchEffect] = [.cancel(.peekDwell), .cancel(.expandDwell)]
+            if phase >= .peek, !isPinned { fx.append(.schedule(.collapse, after: timing.collapseDelay)) }
+            return fx
+
+        case .click:
+            isHovering = true
+            let wasExpanded = phase == .expanded
+            phase = .expanded
+            var fx: [NotchEffect] = [.cancel(.peekDwell), .cancel(.expandDwell),
+                                     .cancel(.collapse), .cancel(.transientPeekEnd)]
+            if wasExpanded { fx.removeAll() }
+            return fx
+
+        case .timerFired(let timer):
+            switch timer {
+            case .peekDwell:
+                if isHovering, phase < .peek { phase = .peek }
+            case .expandDwell:
+                if isHovering, timing.hoverExpands, phase < .expanded { phase = .expanded }
+            case .collapse, .transientPeekEnd:
+                if !isHovering, !isPinned, phase > restPhase { phase = restPhase }
+            }
+            return []
+
+        case .liveActivityChanged(let live):
+            hasLiveActivity = live
+            if phase < .peek { phase = restPhase }
+            return []
+
+        case .transientPeek(let duration):
+            guard phase < .peek else { return [] }
+            phase = .peek
+            return [.schedule(.transientPeekEnd, after: duration)]
+
+        case .forcePhase(let target):
+            phase = target
+            return NotchTimer.allCases.map { .cancel($0) }
+
+        case .collapseNow:
+            if !isPinned { phase = restPhase }
+            return NotchTimer.allCases.map { .cancel($0) }
+
+        case .setPinned(let on):
+            guard on != isPinned else { return [] }
+            isPinned = on
+            if on {
+                phase = .expanded
+                return [.cancel(.peekDwell), .cancel(.expandDwell), .cancel(.collapse), .cancel(.transientPeekEnd)]
+            }
+            // Released while the cursor is elsewhere: close after the usual delay.
+            return isHovering ? [] : [.schedule(.collapse, after: timing.collapseDelay)]
+        }
+    }
+}
+
+extension NotchTimer: CaseIterable {}

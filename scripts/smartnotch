@@ -1,0 +1,28 @@
+#!/bin/zsh
+# SmartNotch launcher (installed by install.sh). Usage:
+#   smartnotch           launch (builds + installs first if the app is missing)
+#   smartnotch build     rebuild from source and reinstall
+#   smartnotch restart   quit, then launch
+#   smartnotch quit      quit a running instance
+#   smartnotch update    git pull, then rebuild and reinstall
+#   smartnotch agent …   report agent progress (see `smartnotch agent` for options)
+REPO="__SMARTNOTCH_REPO__"
+APP="__SMARTNOTCH_APP__"
+# Running straight from a checkout (not installed): derive paths from this file.
+[[ "$REPO" == __SMARTNOTCH_* ]] && REPO="${0:A:h:h}"
+[[ "$APP" == __SMARTNOTCH_* ]] && APP="/Applications/SmartNotch.app"
+
+build()  { "$REPO/install.sh" --no-launch || exit 1; }
+quit()   { pkill -x SmartNotch 2>/dev/null && echo "Quit SmartNotch." || echo "SmartNotch was not running."; }
+launch() { [[ -d "$APP" ]] || build; open "$APP" && echo "SmartNotch launched."; }
+
+case "${1:-launch}" in
+  launch)  launch ;;
+  build)   build ;;
+  quit)    quit ;;
+  restart) quit; sleep 0.5; launch ;;
+  update)  git -C "$REPO" pull --ff-only && build && quit; sleep 0.5; launch ;;
+  agent)   [[ -x "$APP/Contents/MacOS/SmartNotch" ]] || { echo "SmartNotch isn't installed; run: smartnotch build" >&2; exit 1; }
+           exec "$APP/Contents/MacOS/SmartNotch" "$@" ;;
+  *) echo "usage: smartnotch [build|restart|quit|update|agent …]"; exit 1 ;;
+esac

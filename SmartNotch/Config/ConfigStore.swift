@@ -14,6 +14,8 @@ final class ConfigStore: ObservableObject {
     /// Set when the file on disk was unusable and defaults were substituted.
     private(set) var loadWarning: String?
     let url: URL
+    /// There were settings on disk at launch: someone has used SmartNotch here before.
+    let hadFile: Bool
     private var saveTask: Task<Void, Never>?
 
     nonisolated static var defaultURL: URL {
@@ -23,6 +25,7 @@ final class ConfigStore: ObservableObject {
 
     init(url: URL = ConfigStore.defaultURL) {
         self.url = url
+        hadFile = FileManager.default.fileExists(atPath: url.path)
         let result = Self.load(from: url)
         config = result.config
         loadWarning = result.warning

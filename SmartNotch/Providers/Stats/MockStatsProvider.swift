@@ -2,7 +2,7 @@ import Foundation
 import Combine
 
 /// Deterministic stand-in: values follow smooth functions of an internal tick so charts look
-/// alive in the DEBUG build, and tests can step it by hand with `tick()`.
+/// alive in the Settings preview, and tests can step it by hand with `tick()`.
 @MainActor
 final class MockStatsProvider: StatsProvider {
     private(set) var snapshot = StatsSnapshot()

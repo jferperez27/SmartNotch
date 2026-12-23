@@ -119,7 +119,8 @@ enum MessageText {
     }
 }
 
-/// Fictional conversations for demos, screenshots and tests.
+#if DEBUG
+/// Fictional conversations for tests.
 @MainActor
 final class MockMessagesProvider: MessagesProvider {
     private(set) var threads: [ChatThread] = []
@@ -171,7 +172,7 @@ final class MockMessagesProvider: MessagesProvider {
 
     func open(_ thread: ChatThread) {}
 
-    /// Simulates an incoming message.
+    /// A new message arrives.
     func receive(_ text: String, in threadID: String) {
         nextID += 1
         guard let i = threads.firstIndex(where: { $0.id == threadID }) else { return }
@@ -181,3 +182,4 @@ final class MockMessagesProvider: MessagesProvider {
         subject.send()
     }
 }
+#endif

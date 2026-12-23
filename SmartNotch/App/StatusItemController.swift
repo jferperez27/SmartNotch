@@ -1,6 +1,6 @@
 import AppKit
 
-/// Menu bar item: Settings, Quit, and (DEBUG builds) the review menu.
+/// Menu bar item: Settings, updates and Quit.
 @MainActor
 final class StatusItemController: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -23,7 +23,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         menu.addItem(action("Customize Notch…", #selector(openEditor)))
         menu.addItem(action("Settings…", #selector(openSettings), key: ","))
-        menu.addItem(action("Welcome & Setup…", #selector(openWelcome)))
+        menu.addItem(action("Replay Introduction", #selector(replayIntro)))
         if context.updates.isSupported {
             menu.addItem(.separator())
             if let item = context.updates.available {
@@ -45,7 +45,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func openSettings() { context.showSettings() }
     @objc private func openEditor() { context.enterEditMode() }
-    @objc private func openWelcome() { context.showWelcome() }
+    @objc private func replayIntro() { context.intro.start() }
     @objc private func checkUpdates() { context.updateWindow.show(check: true) }
     @objc private func showUpdate() { context.updateWindow.show() }
     @objc private func quit() { NSApp.terminate(nil) }

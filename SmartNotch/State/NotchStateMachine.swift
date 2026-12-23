@@ -58,7 +58,7 @@ enum NotchEvent: Equatable {
     /// Open fully without hover (a ⌘ tap on a greeting), then fall back. Hovering keeps it open until
     /// the pointer leaves, like a normal expand.
     case transientExpand(duration: TimeInterval)
-    /// Debug / settings preview: jump straight to a phase.
+    /// Settings preview: jump straight to a phase.
     case forcePhase(NotchPhase)
     case collapseNow
     /// Lock the expanded view open (true) or release it (false).

@@ -11,7 +11,7 @@ protocol AudioLevelProviding: AnyObject {
     func stop()
 }
 
-/// Deterministic levels for tests and the DEBUG build: layered sines per band, stepped by `tick`.
+/// Deterministic levels for tests and the Settings preview: layered sines per band, stepped by `tick`.
 @MainActor
 final class MockAudioLevelProvider: AudioLevelProviding {
     private let subject = CurrentValueSubject<[Float], Never>([])

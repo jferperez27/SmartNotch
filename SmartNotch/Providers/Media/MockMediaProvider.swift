@@ -1,7 +1,7 @@
 import AppKit
 import Combine
 
-/// Deterministic provider for tests and the DEBUG menu. Records every command it receives.
+/// Deterministic provider for tests and the Settings preview. Records every command it receives.
 @MainActor
 final class MockMediaProvider: MediaProvider {
     struct Track {
@@ -65,7 +65,7 @@ final class MockMediaProvider: MediaProvider {
         }
     }
 
-    // MARK: Test / debug hooks
+    // MARK: Test hooks
 
     func simulateTrackChange() { load(index: index + 1, playing: true) }
     func simulateStop() { subject.send(nil) }

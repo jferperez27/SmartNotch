@@ -10,15 +10,19 @@ struct NotchCardView: View {
     var body: some View {
         ZStack(alignment: .topTrailing) {
             content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            Button(action: close) {
-                Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.white.opacity(overRadar ? 0.9 : 0.5))
-                    .frame(width: 20, height: 20)
-                    .background(Circle().fill(overRadar ? .black.opacity(0.78) : .white.opacity(0.08)))
-            }
-            .buttonStyle(PressScaleStyle())
-            .help("Back")
+            if card != .introAdd { closeButton }
         }
+    }
+
+    private var closeButton: some View {
+        Button(action: close) {
+            Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.white.opacity(overRadar ? 0.9 : 0.5))
+                .frame(width: 20, height: 20)
+                .background(Circle().fill(overRadar ? .black.opacity(0.78) : .white.opacity(0.08)))
+        }
+        .buttonStyle(PressScaleStyle())
+        .help("Back")
     }
 
     private var overRadar: Bool { if case .weather = card { return model.weatherView == .radar } else { return false } }
@@ -30,6 +34,7 @@ struct NotchCardView: View {
             if let weather = env.weather { StormCard(shown: alerts, weather: weather, radar: weather.radar, model: model) }
             else { WeatherAlertsCard(alerts: alerts) }
         case .arrival(let brief): ArrivalCard(brief: brief)
+        case .introAdd: if let intro = env.intro { IntroAddCard(intro: intro) }
         }
     }
 }

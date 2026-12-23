@@ -70,7 +70,8 @@ final class ScreenCaptureKitSharingDetector: ScreenSharingDetecting {
     }
 }
 
-/// Hand-driven detector for the DEBUG menu and tests.
+#if DEBUG
+/// Hand-driven detector for tests.
 @MainActor
 final class MockSharingDetector: ScreenSharingDetecting {
     var onChange: ((Bool) -> Void)?
@@ -84,3 +85,4 @@ final class MockSharingDetector: ScreenSharingDetecting {
         onChange?(sharing)
     }
 }
+#endif

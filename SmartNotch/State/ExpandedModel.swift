@@ -11,6 +11,8 @@ final class ExpandedModel: ObservableObject {
         didSet { if case .weather = card {} else if weatherView != .summary { weatherView = .summary } }
     }
     /// What the weather card shows: what to do, the large radar, or the official text.
+    /// What the introduction is pointing at, if it's running.
+    @Published var introAim: IntroAim?
     enum WeatherView { case summary, radar, text }
     @Published var weatherView: WeatherView = .summary
 
@@ -25,6 +27,11 @@ final class ExpandedModel: ObservableObject {
         if card != nil, pages.contains(where: { $0.id == pageID }) { card = nil }
         guard pageID != selectedPageID, pages.contains(where: { $0.id == pageID }) else { return }
         selectedPageID = pageID
+    }
+
+    /// Whether the introduction wants this page's button clicked.
+    func aims(at page: WorkspacePage) -> Bool {
+        introAim == .page(page.id) || introAim == .otherPages && page.id != currentPage?.id
     }
 
     /// Whether any visible page shows `widget`.
@@ -47,6 +54,6 @@ final class ExpandedModel: ObservableObject {
         return true
     }
 
-    var currentHeight: PageHeight { card != nil ? (weatherView == .radar ? .radar : .tall) : WidgetCatalog.height(currentPage) }
+    var currentHeight: PageHeight { card == .introAdd ? .regular : card != nil ? (weatherView == .radar ? .radar : .tall) : WidgetCatalog.height(currentPage) }
     var currentTakesKeyboard: Bool { card == nil && WidgetCatalog.takesKeyboard(currentPage) }
 }

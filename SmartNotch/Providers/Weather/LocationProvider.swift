@@ -104,6 +104,7 @@ final class CoreLocationProvider: NSObject, LocationProviding, CLLocationManager
     }
 }
 
+#if DEBUG
 @MainActor
 final class MockLocationProvider: LocationProviding {
     var access: LocationAccess = .granted
@@ -114,3 +115,4 @@ final class MockLocationProvider: LocationProviding {
         text.isEmpty ? nil : SavedPlace(query: text, name: "Riverton", coordinate: Coordinate(latitude: 40.123, longitude: -95.456))
     }
 }
+#endif

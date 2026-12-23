@@ -20,7 +20,23 @@ final class HoverTracker {
     private var insideCheck: Timer?
     static let insideCheckInterval: TimeInterval = 0.5
 
+    #if DEBUG
+    /// Testing without the real mouse: while set, this point is used instead of the cursor, so real
+    /// mouse movement can't change the notch's state. Real clicks are ignored too; use `simulateClick()`.
+    var simulatedCursor: CGPoint? {
+        didSet { evaluate() }
+    }
+
+    private var cursorLocation: CGPoint { simulatedCursor ?? NSEvent.mouseLocation }
+
+    /// Runs exactly what a real left click at the (simulated) cursor would.
+    func simulateClick() {
+        evaluate()
+        if isInside { onClick?() }
+    }
+    #else
     private var cursorLocation: CGPoint { NSEvent.mouseLocation }
+    #endif
 
     private static let moveMask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged]
 
@@ -75,6 +91,9 @@ final class HoverTracker {
     }
 
     private func clicked() {
+        #if DEBUG
+        guard simulatedCursor == nil else { return }
+        #endif
         evaluate()
         if isInside { onClick?() }
     }

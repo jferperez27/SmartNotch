@@ -10,12 +10,15 @@ enum NotchCard: Equatable {
     case weather([WeatherAlert])
     /// The morning card or Welcome back.
     case arrival(MorningBrief)
+    /// The introduction's last lesson: features to switch on.
+    case introAdd
 
     var title: String {
         switch self {
         case .meeting: return "Starting soon"
         case .weather(let alerts): return alerts.count == 1 ? "Weather alert" : "Weather alerts"
         case .arrival(let b): return b.kind == .morning ? "Today" : "Welcome back"
+        case .introAdd: return "Add to your notch"
         }
     }
 
@@ -24,6 +27,7 @@ enum NotchCard: Equatable {
         case .meeting: return "calendar"
         case .weather: return "exclamationmark.triangle.fill"
         case .arrival(let b): return b.kind == .morning ? "sun.horizon.fill" : "hand.wave.fill"
+        case .introAdd: return "plus"
         }
     }
 }

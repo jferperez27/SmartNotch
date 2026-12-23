@@ -34,11 +34,14 @@ final class AppContext {
     private(set) var statusItem: StatusItemController?
     private(set) lazy var settingsWindow = SettingsWindowController(context: self)
     private(set) lazy var updateWindow = UpdateWindowController(updates: updates)
-    private(set) lazy var welcomeWindow = WelcomeWindowController(context: self)
+    private(set) lazy var intro = IntroController(context: self)
     private(set) lazy var editMode: EditModeController = {
         let e = EditModeController(context: self)
         // The notch steps aside while its pages are spread out on screen.
-        e.onActiveChanged = { [weak self] _ in self?.applySuppression() }
+        e.onActiveChanged = { [weak self] on in
+            self?.applySuppression()
+            self?.intro.editingChanged(active: on)
+        }
         return e
     }()
 
@@ -123,7 +126,8 @@ final class AppContext {
                           openSettingsPage: { [weak self] page in self?.settingsWindow.show(page: page) },
                           weather: config.extras.weather ? weather : nil,
                           headerBattery: config.extras.headerBattery,
-                          enterEditMode: { [weak self] in self?.enterEditMode() })
+                          enterEditMode: { [weak self] in self?.enterEditMode() },
+                          intro: intro)
     }
 
     /// A reply field in the notch took or lost the keyboard: hold the notch open while typing.
@@ -143,6 +147,7 @@ final class AppContext {
             c.contextMenu = { [unowned self, unowned c] in contextMenu(for: c) }
             c.onStripHoverChanged = { [unowned self] inside in lyrics.stripHovered = inside }
             c.onHoverChanged = { [unowned self, unowned c] inside in
+                intro.hoverChanged(c, inside: inside)
                 if inside {
                     activity.pointerArrived()
                     if c.viewModel.phase == .expanded { glowSeen() }
@@ -155,9 +160,11 @@ final class AppContext {
                 if old >= .peek, new < .peek { notchClosed(); glowMaybeDone() }
                 if old < .peek, new >= .peek { notchOpening() }
                 if new == .expanded, expanded.card != nil { cardShown = true }
+                intro.phaseChanged(c, to: new)
             }
             applyLiveState(to: c)
         }
+        coordinator.onReconciled = { [unowned self] in intro.refresh() }
         // Show a shelf tab only when the shelf is on; drag-enter jumps to it.
 
         // On the next turn of the run loop: @Published emits before the value changes, and resizing the
@@ -166,7 +173,9 @@ final class AppContext {
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { [unowned self] np in
-                runtime.mediaPlaying = np?.isPlaying ?? false
+                let playing = np?.isPlaying ?? false
+                if playing != runtime.mediaPlaying { intro.musicChanged(playing: playing) }
+                runtime.mediaPlaying = playing
                 runtime.hasTrack = np != nil
                 runtime.titleWidth = np.map { TitleRoom.measure($0.title) } ?? 0
                 refreshWings()
@@ -226,6 +235,7 @@ final class AppContext {
         messages.onIncoming = { [unowned self] thread, msg in announce(thread, msg) }
         weather.onAlert = { [unowned self] alert, level, change in announceWeather(alert, level: level, change: change) }
         arrival.onArrival = { [unowned self] kind, away, log in
+            guard !intro.isRunning else { return }
             Task { await showArrival(kind, away: away, log: log) }
         }
         agents.onTransition = { [unowned self] a in
@@ -261,8 +271,8 @@ final class AppContext {
 
         updates.onNewVersion = { [unowned self] in updateWindow.show(quietly: true) }
         updates.startAutomaticChecks { [unowned self] in configStore.config.behavior.autoCheckUpdates }
-        if !config.onboarded { showWelcome() }
         coordinator.start()
+        intro.startIfNeeded()
     }
 
     func stop() {
@@ -302,7 +312,6 @@ final class AppContext {
         menu.addItem(ClosureMenuItem("Settings…", symbol: "gearshape") { [weak self] in self?.showSettings() })
         return menu
     }
-    func showWelcome() { welcomeWindow.show() }
 
     // MARK: Config → world
 
@@ -412,13 +421,15 @@ final class AppContext {
             perform: { [weak self] urls in
                 guard let self, let shelf, !urls.isEmpty else { return false }
                 shelf.add(urls)
+                intro.fileDropped()
                 expanded.show(.shelf)
                 return true
             },
-            targeted: { [weak self] on in
+            targeted: { [weak self, weak c] on in
                 guard on, let self else { return }
                 self.expanded.show(.shelf)
                 vm.send(.click)
+                if let c { intro.fileArrived(on: c) }
             })
     }
 
@@ -454,6 +465,7 @@ final class AppContext {
         let fs = config.rules.hideInFullscreen ? fullscreen.displays : []
         let share = config.rules.hideDuringScreenSharing && sharing.isSharing
         coordinator.setSuppression(displays: fs, all: share || editMode.isActive)
+        intro.refresh()
     }
 
     /// Re-derives wing widths, pinned stats demand and live-activity state.
@@ -467,7 +479,8 @@ final class AppContext {
         // (most refreshes are play/pause or timer ticks that leave the wing plan as it was).
         // A title or a waiting agent only resizes the wings, so they're left out: the wings glide instead of swapping views.
         var shown = plan; shown.titleWidth = 0; shown.agentWaiting = false
-        let key = ContentKey(config: config, plan: shown, hasShelf: shelf != nil, rotation: rotationItems())
+        var look = config; look.introStep = nil; look.pendingTips = []; look.userName = nil   // nothing drawn from these
+        let key = ContentKey(config: look, plan: shown, hasShelf: shelf != nil, rotation: rotationItems())
         let rebuild = key != lastContentKey
         lastContentKey = key
         for c in coordinator.controllers.values {
@@ -681,12 +694,15 @@ final class AppContext {
         target?.viewModel.send(.transientExpand(duration: 12))
     }
 
+    /// The name greetings use: the one given, or else the Mac account's.
+    var greetingName: String? { GreetingName.resolve(saved: configStore.config.userName, account: NSFullUserName()) }
+
     func buildBrief(_ kind: ArrivalCardKind, away: TimeInterval, log: AwayLog, now: Date) async -> MorningBrief? {
         let e = config.extras
         var b = MorningBrief(kind: kind, title: "Welcome back", subtitle: "You were away \(ArrivalLogic.durationText(away))")
         if kind == .morning {
             let greeting = ArrivalLogic.greeting(at: now)
-            b.title = ArrivalLogic.firstName(NSFullUserName()).map { "\(greeting), \($0)" } ?? greeting
+            b.title = GreetingName.greet(greeting, greetingName)
             b.subtitle = now.formatted(.dateTime.weekday(.wide).month(.wide).day())
             if e.weather {
                 await withTaskGroup(of: Void.self) { g in
@@ -723,7 +739,7 @@ final class AppContext {
         if change != .cancelled { arrival.record(.weather(event: alert.event)) }
         // An all-clear must not bring the old warning back once it has been read.
         if change == .cancelled, activity.waiting(.weatherAlert) { activity.dismiss() }
-        if !alert.id.hasPrefix("mock-"), change != .cancelled { announcedWeather.insert(alert.id) }
+        if change != .cancelled { announcedWeather.insert(alert.id) }
         let a = TransientActivity.weatherAlert(event: alert.event, level: level, change: change, until: alert.until)
         activity.present(a)
         let others = change == .cancelled ? [] : weather.activeAlerts.filter { $0.id != alert.id && !alert.references.contains($0.id) }
@@ -764,6 +780,7 @@ final class AppContext {
         didSet {
             guard alertGlow != oldValue else { return }
             coordinator.controllers.values.forEach { $0.viewModel.alertGlow = alertGlow }
+            intro.refresh()
             if alertGlow == nil { glowAlertIDs = []; glowAcknowledged = false; glowPulseTask?.cancel() }
         }
     }

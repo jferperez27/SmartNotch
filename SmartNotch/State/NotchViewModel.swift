@@ -18,7 +18,7 @@ final class NotchViewModel: ObservableObject {
     @Published var content = NotchContentFactory.empty
     /// Accent color for the glow flourish (driven by album art).
     @Published var accentColor: Color = .white
-    /// The pointer is on the notch (as the state machine sees it, simulated hover included).
+    /// The pointer is on the notch (as the state machine sees it).
     var isHovering: Bool { machine.isHoveringNow }
     /// A severe-weather glow around the notch's outline (nil: none).
     @Published var alertGlow: AlertGlow?
@@ -27,6 +27,9 @@ final class NotchViewModel: ObservableObject {
     @Published var hidesAccentGlow = false
     /// Light leaking out around the notch as a greeting opens (nil: none).
     @Published var dawnGlow: Color?
+
+    /// The introduction is pointing at the notch itself.
+    @Published var aimed = false
 
     /// Set while the file shelf is enabled; nil means dropped files are refused.
     var fileDrop: FileDropHandler?

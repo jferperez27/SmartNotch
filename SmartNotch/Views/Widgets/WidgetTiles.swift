@@ -19,6 +19,8 @@ struct PageGrid: View {
     let page: WorkspacePage
     let env: WidgetEnvironment
     let width: CGFloat
+    /// The introduction is pointing at the first tile.
+    var aimed = false
 
     var body: some View {
         let grid = TileGrid(width: width)
@@ -27,6 +29,7 @@ struct PageGrid: View {
                 WidgetTileView(item: item, env: env)
                     .frame(width: grid.width(of: item.size))
                     .frame(maxHeight: .infinity)
+                    .aimed(aimed && item.id == page.items.first?.id, RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .modifier(HoldToEdit(action: env.enterEditMode))
             }
             if page.freeColumns > 0 { Spacer(minLength: 0) }

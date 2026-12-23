@@ -63,8 +63,7 @@ struct StormStory: Equatable {
     init(_ a: WeatherAlert, you: Coordinate?, now: Date, metric: Bool = false) {
         kind = Self.kind(a)
         let words = a.event.prefix(1) + a.event.dropFirst().lowercased()
-        // Demo alerts must never pass for real ones.
-        label = (a.source.hasPrefix("Mock") ? "Test: " : "") + words
+        label = String(words)
         switch kind {
         case .tornadoWarning:
             if a.storm.damage?.uppercased() == "CATASTROPHIC" { label = label.replacingOccurrences(of: "warning", with: "emergency") }

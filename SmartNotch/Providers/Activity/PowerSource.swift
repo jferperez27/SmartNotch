@@ -58,7 +58,8 @@ final class SystemPowerSource: PowerSourceProviding {
     }
 }
 
-/// Scriptable power source for tests and `--mock` launches.
+#if DEBUG
+/// Scriptable power source for tests.
 @MainActor
 final class MockPowerSource: PowerSourceProviding {
     var battery: BatteryStats?
@@ -82,3 +83,4 @@ final class MockPowerSource: PowerSourceProviding {
         for callback in Array(observers.values) { callback() }
     }
 }
+#endif

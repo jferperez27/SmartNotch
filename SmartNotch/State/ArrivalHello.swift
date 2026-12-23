@@ -14,6 +14,11 @@ struct ArrivalHello: Equatable {
     var away: TimeInterval = 0
     /// Welcome back: kinds of things missed, shown as badges.
     var missed: [RecapItem.Kind] = []
+    /// There's a full greeting behind it, so the ⌘ hint shows. The introduction's hello has none.
+    var offersMore = true
+    /// The notch itself says it, with its own face instead of the sun. It has just woken up, so nothing
+    /// rolls out: this is where the wake-up animation ends.
+    var awake = false
 
     init(brief b: MorningBrief, now: Date, calendar: Calendar = .current) {
         welcomeBack = b.kind == .welcomeBack

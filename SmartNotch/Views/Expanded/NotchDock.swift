@@ -32,6 +32,7 @@ struct NotchDock: View {
                                 .matchedGeometryEffect(id: "selected", in: selection)
                         }
                     }
+                    .aimed(model.aims(at: page), Capsule())
                     .contentShape(Capsule())
                 }
                 .buttonStyle(PressScaleStyle())
@@ -40,7 +41,7 @@ struct NotchDock: View {
 
             Rectangle().fill(.white.opacity(0.14)).frame(width: 1, height: 16).padding(.horizontal, 4)
 
-            LockButton(lock: lock, display: display)
+            LockButton(lock: lock, display: display).aimed(model.introAim == .lock, Capsule())
 
             Button(action: openSettings) {
                 Image(systemName: "gearshape.fill").font(.system(size: 11.5))

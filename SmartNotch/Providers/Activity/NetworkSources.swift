@@ -109,6 +109,7 @@ final class SystemNetworkPath: NetworkPathProviding {
     }
 }
 
+#if DEBUG
 @MainActor
 final class MockNetworkPath: NetworkPathProviding {
     private var onUpdate: ((NetworkSnapshot) -> Void)?
@@ -119,6 +120,7 @@ final class MockNetworkPath: NetworkPathProviding {
     func wifiName() -> String? { name }
     func send(_ s: NetworkSnapshot) { onUpdate?(s) }
 }
+#endif
 
 /// Wi-Fi dropped / reconnected, VPN on / off.
 @MainActor

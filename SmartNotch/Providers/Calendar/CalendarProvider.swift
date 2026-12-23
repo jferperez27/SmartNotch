@@ -193,7 +193,7 @@ final class MockCalendarProvider: CalendarProvider {
 
     func setEvents(_ e: [CalendarEvent]) { events = e; subject.send() }
 
-    /// An event `minutes` from now with a Zoom link, for the DEBUG menu.
+    /// An event `minutes` from now with a Zoom link.
     func addEvent(inMinutes minutes: Double, title: String = "Design review", link: Bool = true) {
         let start = Date().addingTimeInterval(minutes * 60)
         setEvents(events + [CalendarEvent(id: UUID().uuidString, title: title, start: start, end: start.addingTimeInterval(1800),

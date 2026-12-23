@@ -51,7 +51,8 @@ protocol MailProvider: AnyObject {
     func open(_ item: MailItem)
 }
 
-/// Fictional inbox for demos, screenshots and tests.
+#if DEBUG
+/// Fictional inbox for tests.
 @MainActor
 final class MockMailProvider: MailProvider {
     private(set) var items: [MailItem] = []
@@ -111,3 +112,4 @@ final class MockMailProvider: MailProvider {
         subject.send()
     }
 }
+#endif

@@ -53,6 +53,7 @@ struct NotchRootView: View {
                     .transition(.opacity)
             }
         }
+        .aimed(model.aimed && model.shapePhase < .expanded, shape)
         .animation(.easeInOut(duration: 0.4), value: model.alertGlow)
         .animation(.easeOut(duration: 0.35), value: model.dawnGlow)
         .frame(width: size.width, height: size.height)

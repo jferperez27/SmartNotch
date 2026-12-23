@@ -155,7 +155,7 @@ through what you care about: CPU, memory, your next event, your agents.
 <td width="50%"><img src="docs/images/home.png" alt="The Home page: music, CPU, memory, network, GPU and a clock"></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/images/welcome.png" alt="First-launch setup with a live preview and three looks: Ambient, Monitor and Minimal"></td>
+<td width="50%"><img src="docs/images/welcome.png" alt="The introduction, below the open notch: Each icon is a page. Click the music note."></td>
 <td width="50%"><img src="docs/images/settings.png" alt="Settings, with a live preview of the notch and widgets to place on either side"></td>
 </tr>
 </table>
@@ -226,7 +226,10 @@ smartnotch quit
 If `smartnotch` isn't found, add `~/.local/bin` to your `PATH` (the installer prints the line to
 use). To also get a `run smartnotch` alias, install with `./install.sh --with-run-alias`.
 
-To start SmartNotch when you log in, turn on **Launch at login** in the setup window or in
+The first time it opens, SmartNotch shows you around in about a minute, in the notch itself. You can
+skip it, and replay it later from Settings → General.
+
+To start SmartNotch when you log in, turn that on at the end of the introduction or in
 Settings → General.
 
 ## Connect your things
@@ -307,7 +310,7 @@ control it. Contacts access is optional and only used to show names instead of n
 | Click an icon in the **bar below** | Switch pages |
 | Click the **lock** in that bar | Keep it open while you work |
 | **Press and hold** a widget | Rearrange, resize, add or remove widgets |
-| Click the **capsule** in the menu bar | Open Settings, setup, or quit |
+| Click the **capsule** in the menu bar | Open Settings, replay the introduction, or quit |
 
 ## Privacy and permissions
 

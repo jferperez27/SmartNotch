@@ -71,6 +71,7 @@ final class SystemThermalState: ThermalStateProviding {
     }
 }
 
+#if DEBUG
 @MainActor
 final class MockThermalState: ThermalStateProviding {
     var level: ThermalLevel = .nominal
@@ -80,6 +81,7 @@ final class MockThermalState: ThermalStateProviding {
     func stopObserving() { onChange = nil }
     func set(_ l: ThermalLevel) { level = l; onChange?() }
 }
+#endif
 
 /// "Mac is throttling" when the thermal state reaches serious or critical.
 @MainActor
@@ -213,6 +215,7 @@ final class SystemMemoryPressure: MemoryPressureProviding {
     }
 }
 
+#if DEBUG
 @MainActor
 final class MockMemoryPressure: MemoryPressureProviding {
     private var onPressure: ((MemoryPressureLevel) -> Void)?
@@ -224,6 +227,7 @@ final class MockMemoryPressure: MemoryPressureProviding {
     func topApp() async -> MemoryHog? { scans += 1; return hog }
     func fire(_ level: MemoryPressureLevel) { onPressure?(level) }
 }
+#endif
 
 /// "Memory pressure high: Chrome is using 9 GB".
 @MainActor

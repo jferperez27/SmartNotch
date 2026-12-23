@@ -34,6 +34,8 @@ struct WidgetEnvironment {
     var headerBattery = false
     /// Long-press on a tile: open edit mode.
     var enterEditMode: () -> Void = {}
+    /// The introduction, for its card. nil in previews.
+    var intro: IntroController? = nil
 }
 
 /// One metric pinned into a wing: its picture and its value. CPU, GPU and memory say their name, as

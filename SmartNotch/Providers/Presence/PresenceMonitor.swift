@@ -44,6 +44,7 @@ final class SystemPresenceMonitor: PresenceMonitoring {
     }
 }
 
+#if DEBUG
 @MainActor
 final class MockPresenceMonitor: PresenceMonitoring {
     private var away: ((Date) -> Void)?
@@ -54,6 +55,7 @@ final class MockPresenceMonitor: PresenceMonitoring {
     func leave(at d: Date) { away?(d) }
     func returnBack(at d: Date) { back?(d) }
 }
+#endif
 
 // MARK: Reminders
 
@@ -82,9 +84,11 @@ final class EventKitRemindersProvider: RemindersProviding {
     }
 }
 
+#if DEBUG
 @MainActor
 final class MockRemindersProvider: RemindersProviding {
     var titles: [String]? = ["Water the plants", "Send the Riverton invoice"]
     private(set) var asked = 0
     func dueBy(_ end: Date) async -> [String]? { asked += 1; return titles }
 }
+#endif

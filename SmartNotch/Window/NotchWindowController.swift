@@ -98,7 +98,26 @@ final class NotchWindowController {
             panel.orderOut(nil)
         } else {
             panel.orderFrontRegardless()
-            tracker.start()
+            if !isAsleep { tracker.start() }
+        }
+    }
+
+    /// The wake-up animation is standing in for this notch: it closes, disappears and ignores the pointer.
+    private(set) var isAsleep = false
+
+    func setAsleep(_ on: Bool) {
+        guard on != isAsleep else { return }
+        isAsleep = on
+        if on {
+            viewModel.send(.setPinned(false))
+            viewModel.send(.setHeld(false))
+            viewModel.send(.collapseNow)
+            tracker.stop()
+            NSAnimationContext.runAnimationGroup { $0.duration = 0.25; panel.animator().alphaValue = 0 }
+        } else {
+            NSAnimationContext.runAnimationGroup { $0.duration = 0; panel.animator().alphaValue = 1 }   // stops a fade in progress
+            panel.alphaValue = 1
+            if !isSuppressed { tracker.start() }
         }
     }
 

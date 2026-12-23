@@ -141,7 +141,8 @@ protocol ActivityEventSource: AnyObject {
     func stop()
 }
 
-/// Controllable source for tests and the DEBUG menu.
+#if DEBUG
+/// Controllable source for tests.
 @MainActor
 final class MockActivitySource: ActivityEventSource {
     private let subject = PassthroughSubject<TransientActivity, Never>()
@@ -151,3 +152,4 @@ final class MockActivitySource: ActivityEventSource {
     func stop() { isRunning = false }
     func emit(_ a: TransientActivity) { if isRunning { subject.send(a) } }
 }
+#endif

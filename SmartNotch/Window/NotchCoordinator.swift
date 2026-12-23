@@ -16,6 +16,8 @@ final class NotchCoordinator {
     var makeContent: (CGDirectDisplayID) -> NotchContentFactory = { _ in .empty }
     /// Lets the app push current live-activity state into a freshly created controller.
     var onControllerCreated: ((NotchWindowController) -> Void)?
+    /// Displays were checked: notches may have come or gone.
+    var onReconciled: (() -> Void)?
 
     func start() {
         observer = NotificationCenter.default.addObserver(
@@ -61,6 +63,7 @@ final class NotchCoordinator {
             controllers[m.displayID] = c
             onControllerCreated?(c)
         }
+        onReconciled?()
     }
 
     private(set) var suppressedDisplays = Set<CGDirectDisplayID>()

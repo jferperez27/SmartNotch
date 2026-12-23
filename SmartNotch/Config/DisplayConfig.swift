@@ -24,6 +24,12 @@ struct DisplayConfig: Codable, Equatable {
     var displays: [String: Bool] = [:]
     /// The first-launch welcome/setup flow has been completed (or skipped).
     var onboarded = false
+    /// Where an unfinished introduction was left (an `IntroStep`), to pick up from there.
+    var introStep: String?
+    /// Tips (`IntroTip`) still to be shown once. Filled when the introduction ends.
+    var pendingTips: [String] = []
+    /// What greetings call you. Nil: never asked, use the Mac account's first name. Empty: no name.
+    var userName: String?
 
     enum Preset: String, Codable, CaseIterable, Identifiable {
         case ambient, monitor, minimal, custom
@@ -305,6 +311,9 @@ struct DisplayConfig: Codable, Equatable {
         workspace = try c.value(.workspace, Workspace.default)
         displays = try c.value(.displays, [:])
         onboarded = try c.value(.onboarded, false)
+        introStep = try c.decodeIfPresent(String.self, forKey: .introStep)
+        pendingTips = try c.value(.pendingTips, [])
+        userName = try c.decodeIfPresent(String.self, forKey: .userName)
     }
 
     // MARK: Presets

@@ -10,7 +10,8 @@ struct HelloWings: View {
     private var tint: Color { hello.welcomeBack ? GreetingColors.ring : hello.night ? GreetingColors.moon : GreetingColors.sun }
 
     var body: some View {
-        OneShotTimeline(duration: HelloTimeline.settled, skip: reduceMotion) { t in
+        // The notch's own hello has already moved; with Reduce Motion it hasn't, and the eyes just appear.
+        OneShotTimeline(duration: HelloTimeline.settled, skip: hello.awake ? !reduceMotion : reduceMotion) { t in
             HStack(spacing: 0) {
                 leftWing(t)
                 Spacer(minLength: layout.notch.width)
@@ -27,10 +28,19 @@ struct HelloWings: View {
         let hidden = Double(layout.leftWing - WingsContainer.edgeInset)   // tucked behind the camera
         let swapsAway = hello.welcomeBack && !hello.missed.isEmpty
         return ZStack(alignment: .leading) {
-            emblem(ring: ring)
-                .frame(width: ArrivalHello.emblem, height: ArrivalHello.emblem)
-                .rotationEffect(.degrees(300 * (1 - roll)))
-                .offset(x: hidden * (1 - roll))
+            if hello.awake {
+                Canvas { g, size in
+                    var face = WakeUpTimeline.quietFace(t)
+                    face.at = CGPoint(x: size.width / 2, y: size.height / 2)
+                    NotchFace.draw(g, face)
+                }
+                .frame(width: NotchFace.wingWidth, height: layout.notch.height)
+            } else {
+                emblem(ring: ring)
+                    .frame(width: ArrivalHello.emblem, height: ArrivalHello.emblem)
+                    .rotationEffect(.degrees(300 * (1 - roll)))
+                    .offset(x: hidden * (1 - roll))
+            }
             Group {
                 if hello.welcomeBack {
                     Text(ArrivalLogic.durationText(hello.away * ring))
@@ -49,7 +59,7 @@ struct HelloWings: View {
             Text("⌘").font(.notch(10, .bold)).foregroundStyle(.white.opacity(0.75))
                 .frame(width: 18, height: 16)
                 .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(.white.opacity(0.16)))
-                .opacity(HelloTimeline.hint(t))
+                .opacity(hello.offersMore ? HelloTimeline.hint(t) : 0)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.trailing, 8)
         }
@@ -62,8 +72,8 @@ struct HelloWings: View {
         let swap = hello.fact == nil ? 0 : HelloTimeline.swap(t), k = Ease.clamp(swap)
         return ZStack(alignment: .trailing) {
             Text(hello.greeting)
-                .offset(x: -Double(layout.rightWing) * (1 - HelloTimeline.greeting(t)), y: -14 * swap)
-                .opacity(1 - k)
+                .offset(x: hello.awake ? 0 : -Double(layout.rightWing) * (1 - HelloTimeline.greeting(t)), y: -14 * swap)
+                .opacity(hello.awake ? Ease.ramp(t, 0.2, 0.7) : 1 - k)
             if let fact = hello.fact { Text(fact).offset(y: 14 * (1 - swap)).opacity(k) }
         }
         .font(.notch(11, .semibold)).foregroundStyle(.white).lineLimit(1)

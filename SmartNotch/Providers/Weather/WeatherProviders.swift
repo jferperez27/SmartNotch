@@ -219,8 +219,9 @@ enum NWSParser {
     }
 }
 
-// MARK: Mocks (tests and --mock launches; fictional data)
+// MARK: Test providers (fictional data)
 
+#if DEBUG
 final class MockForecastProvider: WeatherForecastProvider, @unchecked Sendable {
     var result: WeatherReport?
     private(set) var calls = 0
@@ -234,7 +235,9 @@ final class MockForecastProvider: WeatherForecastProvider, @unchecked Sendable {
                              low: nil, weatherCode: 2, unit: unit, precipitation: [])
     }
 }
+#endif
 
+#if DEBUG
 final class MockSevereWeatherSource: SevereWeatherSource, @unchecked Sendable {
     let name = "Mock Weather Office"
     var alerts: [WeatherAlert] = []
@@ -245,3 +248,4 @@ final class MockSevereWeatherSource: SevereWeatherSource, @unchecked Sendable {
         lock.withLock { calls += 1; return alerts }
     }
 }
+#endif

@@ -102,7 +102,7 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable {
         case .weather: return "weather forecast temperature rain severe tornado thunderstorm flood warning watch advisory national weather service location city zip"
         case .communication: return "imessage messages sms text chat reply gmail email mail inbox google oauth notifications full disk access contacts"
         case .agents: return "claude code ai agent progress hooks alerts"
-        case .general: return "launch login startup updates version configuration file reset defaults setup welcome stats polling interval"
+        case .general: return "launch login startup updates version configuration file reset defaults introduction intro tutorial setup welcome stats polling interval"
         }
     }
 
@@ -170,7 +170,7 @@ struct SettingsView: View {
         case .weather: WeatherSettingsView(store: store, weather: context.weather)
         case .communication: CommunicationSettingsView(store: store, messages: context.messages, mail: context.mail)
         case .agents: AgentsSettingsView(store: store)
-        case .general: GeneralSettingsView(store: store, updates: context.updates, showWelcome: { context.showWelcome() },
+        case .general: GeneralSettingsView(store: store, updates: context.updates, replayIntro: { context.intro.start() },
                                                 showUpdate: { context.updateWindow.show(check: $0) })
         }
     }
@@ -634,6 +634,9 @@ struct ActivitiesSettingsView: View {
             } footer: { Footnote("Each appears in the notch for a moment, then gets out of the way.") }
 
             Section {
+                TextField("Your name", text: Binding(get: { store.config.userName ?? ArrivalLogic.firstName(NSFullUserName()) ?? "" },
+                                                     set: { name in store.edit { $0.userName = name } }),
+                          prompt: Text("No name"))
                 FeatureToggle(title: "Morning card",
                               detail: "A quiet hello beside the camera on your first unlock of the day. Hover the notch or tap ⌘ to watch the sun wake up and see your day.",
                               symbol: "sun.horizon.fill", isOn: store.binding(\.extras.morningCard)) {
@@ -965,7 +968,7 @@ struct AgentsSettingsView: View {
 struct GeneralSettingsView: View {
     @ObservedObject var store: ConfigStore
     @ObservedObject var updates: UpdateChecker
-    var showWelcome: () -> Void
+    var replayIntro: () -> Void
     /// Opens the update window; true to check first.
     var showUpdate: (Bool) -> Void
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
@@ -984,8 +987,8 @@ struct GeneralSettingsView: View {
                 if LaunchAtLogin.needsApproval {
                     Footnote("Approve SmartNotch in System Settings → General → Login Items.")
                 }
-                LabeledContent("Setup guide") {
-                    Button("Run Setup Again…", action: showWelcome)
+                LabeledContent("Introduction") {
+                    Button("Replay Introduction", action: replayIntro)
                 }
             }
             Section("Updates") {

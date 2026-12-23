@@ -31,7 +31,7 @@ struct ExpandedContainer: View {
                         }
                     })
                 } else if let page = model.currentPage {
-                    PageGrid(page: page, env: env, width: Self.contentWidth(layout))
+                    PageGrid(page: page, env: env, width: Self.contentWidth(layout), aimed: model.introAim == .tile)
                 }
             }
             .id(model.card.map { "card:\($0.title)" } ?? model.currentPage?.id)
@@ -61,6 +61,7 @@ struct ExpandedContainer: View {
                             .foregroundStyle(.white.opacity(selected ? 1 : 0.4))
                             .frame(width: 28, height: 22)
                             .background(Capsule().fill(.white.opacity(selected ? 0.14 : 0)))
+                            .aimed(model.aims(at: page), Capsule())
                     }
                     .buttonStyle(PressScaleStyle())
                     .help(page.title)
@@ -69,7 +70,7 @@ struct ExpandedContainer: View {
             .padding(.leading, 30)
             Spacer(minLength: layout.notch.width + 16)
             if let weather = env.weather { WeatherAlertPill(weather: weather, open: openWeather).padding(.trailing, 6) }
-            LockButton(lock: lock, display: display)
+            LockButton(lock: lock, display: display).aimed(model.introAim == .lock, Capsule())
             Button(action: openSettings) {
                 Image(systemName: "gearshape.fill").font(.system(size: 11))
                     .foregroundStyle(.white.opacity(0.4)).frame(width: 28, height: 22)

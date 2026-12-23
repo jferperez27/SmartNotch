@@ -20,161 +20,297 @@
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "SmartNotch", "url": "https://jferperez27.github.io/SmartNotch/", "description": "A free, open source notch app for Mac. SmartNotch puts music controls, lyrics, your calendar, system stats, messages and AI agents in your MacBook's notch.", "image": "https://jferperez27.github.io/SmartNotch/media/share.jpg", "operatingSystem": "macOS 14 or newer", "applicationCategory": "UtilitiesApplication", "softwareVersion": "0.4.0", "downloadUrl": "https://github.com/jferperez27/SmartNotch/releases/latest", "license": "https://opensource.org/license/mit", "sameAs": "https://github.com/jferperez27/SmartNotch", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500..800&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#14111f);--ink:light-dark(#16131f,#f4f1fa);--soft:light-dark(#625d70,#aaa4b8);--line:light-dark(#e4e1ea,#322d42);
---dusk:radial-gradient(60% 75% at 8% 104%,#e4588a 0,#e4588a00 72%),radial-gradient(62% 80% at 94% 100%,#4678eb 0,#4678eb00 72%),radial-gradient(50% 50% at 52% 118%,#fa9660 0,#fa966000 75%),linear-gradient(#1a1c44,#3f2a72)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--win:light-dark(#fbfaf7,#1d2529);--ink:light-dark(#14242b,#eef3f1);--soft:light-dark(#50616a,#a9b8bb);--line:light-dark(#dcdfdc,#35424a);--link:light-dark(#0b5f86,#8fd0ee);
+--w:min(860px,100vw - 250px,108svh);--under:calc(var(--w)*.325 + 104px);--cap:#13262f;--head:Gabarito,ui-rounded,system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Figtree,ui-rounded,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
-a{color:inherit}h1,h2,h3,p,figure{margin:0}img,video{display:block;width:100%;height:auto}
-:focus-visible{outline:3px solid #4678eb;outline-offset:3px;border-radius:8px}
-h1{font-size:clamp(40px,7vw,68px);font-weight:600;line-height:1.02;letter-spacing:-.035em;text-wrap:balance}
-h2{font-size:clamp(30px,4.4vw,46px);font-weight:600;line-height:1.06;letter-spacing:-.03em;text-wrap:balance}
-h3{font-size:19px;font-weight:600;line-height:1.3}
-.wrap{width:min(1160px,100% - 40px);margin-inline:auto}
+html{scroll-behavior:smooth;background:#0c2233}
+body{margin:0;color:var(--ink);font:17px/1.55 system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}h1,h2,h3,p,figure,dl,dd,ol{margin:0}img,video{display:block;max-width:100%}
+:focus-visible{outline:3px solid #ffb52e;outline-offset:3px;border-radius:8px}
+h1,h2,h3{font-family:var(--head);text-wrap:balance}
+h1{font-size:clamp(44px,6.4vw,84px);font-weight:700;line-height:.98;letter-spacing:-.025em}
+h2{font-size:clamp(33px,4.4vw,56px);font-weight:700;line-height:1.02;letter-spacing:-.02em}
+h3{font-size:20px;font-weight:600;line-height:1.25}
+
+/* the desktop: a coast that goes from sunrise to night */
+#desk{position:fixed;inset:0;height:100lvh;overflow:hidden;z-index:-1;background:#ffd9b8}
+.sky,#stars{position:absolute;inset:0;opacity:0;transition:opacity 1.4s}
+.sky:nth-child(1){opacity:1}
+.sky.on{opacity:1}
+#sun,#moon{position:absolute;border-radius:50%;left:0;top:0;translate:-50% -50%}
+#sun{width:clamp(84px,11vw,150px);aspect-ratio:1;background:#ffc23d;will-change:transform}
+#moon{width:74px;height:74px;left:18vw;top:25svh;background:#f6efd8;opacity:0;transition:opacity 1.4s;-webkit-mask:radial-gradient(circle at 24% 38%,#0000 36px,#000 37px);mask:radial-gradient(circle at 24% 38%,#0000 36px,#000 37px)}
+#land{position:absolute;left:0;bottom:-15%;width:100%;height:44%;overflow:visible}
+#land *{transition:fill 1.4s,opacity 1.4s}
+#desk{--far:#d99a82;--sea:#6fb0ad;--shine:#ffe3ae;--hill:#3f7a66;--shade:#2c5f55;--near:#1e4a48;--tower:#fff3e0;--dusk:#d8bfae;--lamp:#5a4a45;--cloud:#fff1dc}
+#desk[data-sky="1"]{--far:#86b7c2;--sea:#2f90ad;--shine:#c8eef0;--hill:#4f9c5f;--shade:#38804f;--near:#24614a;--tower:#fff;--dusk:#c9d8dc;--cloud:#fff}
+#desk[data-sky="2"]{--far:#74abc6;--sea:#1f7fae;--shine:#b5e6f3;--hill:#5aa653;--shade:#418a48;--near:#2a6b45;--tower:#fff;--dusk:#c6d8e2;--cloud:#fff}
+#desk[data-sky="3"]{--far:#4d6066;--sea:#3b545c;--shine:#7f979b;--hill:#3d5a48;--shade:#2f493c;--near:#1f352f;--tower:#d5dbd8;--dusk:#9aa6a6;--lamp:#ffd56b;--cloud:#59686d}
+#desk[data-sky="4"]{--far:#c9824f;--sea:#c98a55;--shine:#fff0b8;--hill:#5b6b3a;--shade:#43552f;--near:#2c4029;--tower:#ffedc9;--dusk:#d9a873;--cloud:#ffe9bb}
+#desk[data-sky="5"]{--far:#1a405a;--sea:#123750;--shine:#3f7186;--hill:#103036;--shade:#0b252c;--near:#071a21;--tower:#9fb3b8;--dusk:#6c858d;--lamp:#ffd56b;--cloud:#1d4560}
+#beam{opacity:0}[data-sky="5"] #beam{opacity:.38}
+#sun{transition:opacity 1s}[data-sky="3"] #sun,[data-sky="5"] #sun{opacity:0}
+#storm{position:absolute;inset:0;opacity:0;transition:opacity 1.2s;overflow:hidden}[data-sky="3"] #storm{opacity:1}
+#storm svg{position:absolute;left:0;top:0;width:100%;height:46%}#storm .bolt{left:9%;top:36%;width:9vw;min-width:60px;height:38%;opacity:.9}
+#rain{position:absolute;inset:-1300px -260px 0 0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cpath d='M94 38l-9 45M113 166l-9 45M24 18l-9 45M222 137l-9 45M36 93l-9 45M161 14l-9 45M244 129l-9 45M66 9l-9 45M34 111l-9 45' stroke='%23dfeaec' stroke-opacity='.34' stroke-width='1.5'/%3E%3C/svg%3E")}
+[data-sky="3"] #rain{animation:rain 1.7s linear infinite}[data-sky="3"] .bolt{animation:bolt 6s infinite}
+@keyframes rain{to{transform:translate(-260px,1300px)}}@keyframes bolt{0%,34%,100%{opacity:0}4%,22%{opacity:.95}}
+[data-sky="5"] #stars,[data-sky="5"] #moon{opacity:1}
+#stars{background-image:radial-gradient(1.4px 1.4px at 12% 22%,#fff 99%,#0000),radial-gradient(1px 1px at 63% 12%,#fff 99%,#0000),radial-gradient(1.6px 1.6px at 82% 61%,#fff 99%,#0000),radial-gradient(1px 1px at 38% 78%,#fff 99%,#0000),radial-gradient(1.2px 1.2px at 91% 9%,#fff 99%,#0000),radial-gradient(1px 1px at 24% 52%,#fff 99%,#0000);background-size:420px 300px}
 
 /* menu bar */
-.bar{position:absolute;inset:0 0 auto;height:38px;padding-inline:max(16px,1.6vw);display:flex;justify-content:space-between;align-items:center;color:#fff;font-size:14px;font-weight:500;z-index:2;background:#06081840}
-.bar div{display:flex;gap:4px}.bar a{text-decoration:none;padding:9px 10px;white-space:nowrap}.bar a:hover{text-decoration:underline}.bar .name{font-weight:700}
+#bar{position:fixed;inset:0 0 auto;height:38px;z-index:9;display:flex;justify-content:space-between;align-items:center;padding-inline:max(12px,1.4vw);font-size:14px;font-weight:500;color:var(--cap);background:#fff5;transition:color 1s,background 1s}
+.night #bar{background:#0a1c2bf2}
+#bar div{display:flex;align-items:center}#bar a{text-decoration:none;padding:9px 10px;white-space:nowrap}#bar a:hover{text-decoration:underline}#bar .under{visibility:hidden}
+#bar .name{font:700 16px/1.2 var(--head)}#clock{padding:0 10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.night{--cap:#f3f7f5}
 
 /* the notch */
-#notch{position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:10;color:#fff;display:flex;flex-direction:column;align-items:center;pointer-events:none}
+#notch{position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:10;color:#fff;display:flex;flex-direction:column;align-items:center;pointer-events:none;font-family:var(--head)}
 #notch>*{pointer-events:auto}
-.shape{position:relative;background:#000;width:var(--w,360px);height:var(--h,36px);border-radius:0 0 14px 14px;transition:width .5s cubic-bezier(.3,1.25,.45,1),height .5s cubic-bezier(.3,1.25,.45,1),border-radius .4s}
+.shape{position:relative;background:#000;width:var(--nw,var(--w));height:var(--nh,36px);border-radius:0 0 var(--r,13px) var(--r,13px);transition:width .5s cubic-bezier(.3,1.2,.45,1),height .5s cubic-bezier(.3,1.2,.45,1),border-radius .4s}
 .shape::before,.shape::after{content:"";position:absolute;top:0;width:10px;height:10px}
 .shape::before{right:calc(100% - .5px);background:radial-gradient(circle at 0 100%,#0000 9.5px,#000 10px)}
 .shape::after{left:calc(100% - .5px);background:radial-gradient(circle at 100% 100%,#0000 9.5px,#000 10px)}
-.open .shape{border-radius:0 0 26px 26px;box-shadow:0 18px 50px #0007}
-.strip{position:absolute;inset:0;width:100%;border:0;padding:0 12px;background:none;color:inherit;font:600 13px/1 Figtree,system-ui,sans-serif;display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:opacity .2s .25s}
-.strip span{display:flex;align-items:center;gap:8px;white-space:nowrap}
-.strip i{width:22px;height:22px;border-radius:5px;background:linear-gradient(#2a1c4e,#c0436b 45%,#ffb35c 62%,#5b2a5c 63%)}
+.open .shape{box-shadow:0 14px 40px #0005}
+.strip{position:absolute;inset:0;width:100%;border:0;padding:0 14px;background:none;color:inherit;font:600 14px/1 var(--head);display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:opacity .2s .25s}
+.strip #left{flex:none}.strip span{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.strip svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .open .strip{opacity:0;transition-delay:0s;pointer-events:none}
-.view{position:absolute;inset:0;overflow:hidden;border-radius:inherit;opacity:0;filter:blur(6px);transition:opacity .15s,filter .15s;pointer-events:none}
-.open .view{opacity:1;filter:none;transition:opacity .3s .25s,filter .3s .25s}
-.view img{position:absolute;inset:0 0 auto;opacity:0;transition:opacity .25s}.view img.on{opacity:1}
-.dock{display:flex;gap:2px;margin-top:8px;padding:5px;background:#000;border-radius:24px;opacity:0;visibility:hidden;transform:translateY(-12px);transition:opacity .2s,transform .35s,visibility 0s .2s;box-shadow:0 10px 30px #0005}
-.open .dock{opacity:1;visibility:visible;transform:none;transition:opacity .25s .3s,transform .4s .25s cubic-bezier(.3,1.3,.5,1)}
-.dock button{border:0;background:none;color:#a5a2ad;height:36px;min-width:38px;padding:0 10px;border-radius:18px;font:600 13px/1 Figtree,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer}
+.view{position:absolute;inset:0;overflow:hidden;border-radius:inherit;opacity:0;transition:opacity .15s;pointer-events:none}
+.open .view{opacity:1;transition:opacity .3s .2s}
+.view img,.view video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--x,50%) 0;opacity:0;transition:opacity .25s}.view .on{opacity:1}
+.card{position:absolute;inset:0;display:flex;opacity:0;transition:opacity .25s;background:radial-gradient(60% 90% at 55% 110%,#3a1410,#000 75%);--p:calc(var(--k)*1px);font-weight:600}
+.card .tag{position:absolute;left:calc(var(--p)*17);top:calc(var(--p)*9);font:700 calc(var(--p)*10)/1.8 var(--head);letter-spacing:.1em;color:#8b8b90;display:flex;gap:calc(var(--p)*6);align-items:center}.card .tag svg{width:calc(var(--p)*12);fill:currentColor}
+.card .map{flex:none;width:calc(var(--p)*280);margin-top:calc(var(--p)*39);-webkit-mask:linear-gradient(90deg,#000 80%,#0000);mask:linear-gradient(90deg,#000 80%,#0000)}.card .map svg{display:block;width:100%;height:100%;font-family:var(--head)}
+.spin{animation:spin 3s linear infinite reverse}@keyframes spin{to{transform:rotate(360deg)}}
+.say{padding:calc(var(--p)*42) 0 calc(var(--p)*14) calc(var(--p)*16);flex:1;display:flex;flex-direction:column;gap:calc(var(--p)*5);font-size:calc(var(--p)*12);line-height:1.3;text-align:left}
+.say b{color:#ff5c4d;font-size:calc(var(--p)*11)}.say strong{color:#ff5c4d;font-size:calc(var(--p)*23);line-height:1.15}.say em{font-style:normal;color:#fffffff0}.say i{font-style:normal;font-size:calc(var(--p)*10);line-height:1.4;color:#ffffffbf}.say u{text-decoration:none;color:#ffffff90}
+.say span{margin-top:auto;display:flex;gap:calc(var(--p)*6)}.say s{text-decoration:none;font-size:calc(var(--p)*11);font-weight:700;padding:calc(var(--p)*5) calc(var(--p)*12);border-radius:99px;background:#ffffff24}.say .on{background:#fff;color:#000;opacity:1}
+.left{position:absolute;right:calc(var(--p)*30);top:calc(var(--p)*42);text-align:right;font-size:calc(var(--p)*10);line-height:1.3;color:#ffffffa0}.left strong{display:block;font-size:calc(var(--p)*22);line-height:1.15;color:#fff}
+.alarm .shape{box-shadow:0 0 0 1.5px #d94a3c,0 0 34px #ff4a3866!important}.alarm .shape::before,.alarm .shape::after{display:none}
+.view time{position:absolute;right:calc(var(--k)*14px);top:calc(var(--k)*9px);width:calc(var(--k)*64px);text-align:right;background:#000;color:#9b9b9f;font:600 calc(var(--k)*11.5px)/1.6 var(--head);white-space:nowrap}
+.dock{display:flex;gap:2px;margin-top:8px;padding:5px;background:#000;border-radius:24px;opacity:0;visibility:hidden;transform:translateY(-12px);transition:opacity .2s,transform .35s,visibility 0s .2s}
+.open .dock{opacity:1;visibility:visible;transform:none;transition:opacity .25s .2s,transform .4s .15s cubic-bezier(.3,1.3,.5,1)}
+.dock button{border:0;background:none;color:#a5a5aa;height:36px;min-width:38px;padding:0 10px;border-radius:18px;font:600 14px/1 var(--head);display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer}
 .dock button:hover{color:#fff}.dock button[aria-pressed=true]{background:#2a2a2c;color:#fff}
 .dock span{display:none}.dock [aria-pressed=true] span{display:inline}
 .dock svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 
-/* first screen */
-.hero{position:relative;background:var(--dusk);color:#fff;min-height:min(100svh,900px);padding:calc(min(740px,100vw - 24px)*.325 + 110px) 20px 72px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.hero p{max-width:33em;margin-top:20px;font-size:clamp(17px,2vw,20px);line-height:1.5;text-wrap:balance}
-.go{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:30px}
-.btn{display:inline-flex;align-items:center;min-height:50px;padding:0 26px;border-radius:25px;font-weight:600;text-decoration:none;background:#fff;color:#16131f}
-.btn.line{background:#0000;color:#fff;box-shadow:inset 0 0 0 1.5px #fff9}.btn:hover{opacity:.88}
-.hero small,.end small{margin-top:18px;font-size:14px}
+/* the day */
+#day{color:var(--cap);transition:color 1s;text-align:center}
+.hour{min-height:135svh;padding-inline:16px}
+.hour>div{position:sticky;top:calc(var(--under) + clamp(4px,3svh,48px));max-width:680px;margin-inline:auto;transition:opacity .45s}
+.js .hour:not(.now)>div{opacity:0}
+.hour p{margin:16px auto 0;font-size:clamp(17px,1.5vw,20px);line-height:1.45;font-weight:500;max-width:33em;text-wrap:balance}
+.hour .at{margin:0 0 8px;font:600 clamp(18px,1.7vw,22px)/1.2 var(--head)}
+#top>div{max-width:900px}
+.go{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:26px}
+.btn{display:inline-flex;align-items:center;min-height:50px;padding:0 26px;border-radius:25px;font:600 18px/1 var(--head);text-decoration:none;background:#13262f;color:#fff}
+.btn.alt{background:#fff;color:#13262f}.btn:hover{opacity:.88}
 
-/* sections */
-section{padding-top:clamp(88px,12vw,150px);scroll-margin-top:clamp(-50px,-4vw,-10px)}
-.head{display:grid;grid-template-columns:1.1fr 1fr;gap:16px 56px;align-items:end;margin-bottom:clamp(26px,3.6vw,44px)}
-.head p,.pair p{color:var(--soft);text-wrap:pretty}
-figure{container-type:inline-size}
-figure video{border-radius:2.7cqw}
-.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:28px}
-.stack{display:grid;gap:20px}
-.also{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:40px;margin-top:clamp(28px,4vw,48px)}
-.also div{border-top:1px solid var(--line);padding:20px 0 30px}.also p{color:var(--soft);margin-top:4px}
-.note{font-size:14px;color:var(--soft);margin-top:16px;max-width:70ch}
-.facts{display:grid;grid-template-columns:1.1fr 1fr;gap:28px 56px}
-.facts dl{margin:0}.facts dt{font-weight:600}.facts dd{margin:2px 0 0;color:var(--soft)}.facts dl div{padding:16px 0;border-top:1px solid var(--line)}.facts dl div:first-child{border:0;padding-top:4px}
-.end{background:var(--dusk);color:#fff;margin-top:clamp(88px,12vw,150px);padding:clamp(72px,10vw,120px) 0 36px}
-.end ol{list-style:none;margin:44px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px}
-.end li p{margin-top:6px}.end .go{justify-content:flex-start}
-.cmd{display:flex;align-items:center;gap:10px;margin-top:12px;background:#0b0a1a;border-radius:12px;padding:6px 6px 6px 14px}
-.cmd code{flex:1;overflow-x:auto;white-space:nowrap;font:13px/1.6 ui-monospace,Menlo,monospace}
-.cmd button{border:0;border-radius:8px;min-height:40px;padding:0 14px;background:#fff;color:#16131f;font:600 14px Figtree,system-ui,sans-serif;cursor:pointer}
-footer{margin-top:80px;padding-top:22px;border-top:1px solid #fff5;display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-between;font-size:14px}
-footer nav{display:flex;gap:20px}footer p{max-width:62ch}
-@media(max-width:820px){.head,.facts{grid-template-columns:minmax(0,1fr)}.pair,.also,.end ol{grid-template-columns:minmax(0,1fr)}.bar .opt{display:none}}
-@media(max-width:560px){.wrap{width:calc(100% - 28px)}.strip b{display:none}.dock{gap:0}.dock button{padding:0 6px;min-width:34px}.dock span{display:none!important}.also{column-gap:0}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+#next{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));translate:-50% 0;z-index:8;border:0;border-radius:22px;min-height:44px;padding:0 16px 0 18px;background:#000;color:#fff;font:600 16px/1 var(--head);display:flex;align-items:center;gap:9px;white-space:nowrap;cursor:pointer;transition:opacity .4s,visibility 0s}
+#next svg{width:18px;height:18px;fill:none;stroke:#ffc23d;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;animation:bob 1.6s ease-in-out infinite}
+#next.off{opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+html:not(.js) #next{display:none}
+@keyframes bob{50%{transform:translateY(4px)}}
+
+/* windows on the desktop at night */
+#windows{padding:12svh 16px 20px;display:grid;gap:clamp(56px,9vw,110px);max-width:1120px;margin-inline:auto}
+.win{background:var(--win);border-radius:14px;box-shadow:0 0 0 1px #0005,0 30px 70px #0007;overflow:hidden;scroll-margin-top:64px}
+.win>header{height:44px;display:grid;grid-template-columns:70px 1fr 70px;align-items:center;padding-inline:16px;border-bottom:1px solid var(--line);font-size:14px;font-weight:600;color:var(--soft);text-align:center}
+.win>header::before{content:"";width:52px;height:12px;background:radial-gradient(circle at 6px,#ff5f57 5.6px,#0000 6px),radial-gradient(circle at 26px,#febc2e 5.6px,#0000 6px),radial-gradient(circle at 46px,#28c840 5.6px,#0000 6px)}
+.in{padding:clamp(24px,4.4vw,56px)}
+.in>p{color:var(--soft);margin-top:14px;max-width:60ch}
+.also{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:26px 40px;margin-top:34px}
+.also p,dd{color:var(--soft);margin-top:3px}
+#yours figure{background:#4a4a4a}#yours video{width:100%;height:auto}
+.note{font-size:14px;color:var(--soft)}
+#install{width:min(100%,900px);justify-self:center}
+.cmd{display:flex;align-items:center;gap:12px;margin-top:28px;background:#0c1a22;color:#eaf5f0;border-radius:12px;padding:10px 10px 10px 18px}
+.cmd code{flex:1;overflow-x:auto;white-space:nowrap;font:clamp(13px,1.5vw,16px)/2 ui-monospace,Menlo,monospace}
+.cmd button{border:0;border-radius:9px;min-height:48px;min-width:92px;padding:0 20px;background:#ffc23d;color:#13262f;font:700 17px var(--head);cursor:pointer}
+.steps{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:28px}
+.steps p{color:var(--soft)}
+kbd{font:600 13px system-ui;border:1px solid var(--line);border-radius:6px;padding:2px 7px;white-space:nowrap}
+.why{margin-top:32px;border-top:1px solid var(--line)}
+details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:14px 0;font:600 18px/1.3 var(--head)}
+details>*:not(summary){margin-bottom:14px}details ol{padding-left:22px}details li+li{margin-top:10px}
+details .cmd{margin-top:8px}details .cmd button{min-height:44px}details a,.win dd a{color:var(--link)}
+.two{display:grid;grid-template-columns:5fr 7fr;gap:28px;align-items:start}
+.two h2{font-size:clamp(30px,3.4vw,42px)}
+dl{margin-top:26px;display:grid;gap:20px}dt{font:600 19px/1.3 var(--head)}
+footer{color:#c7d6d9;background:#0a1c2b;border-radius:14px;font-size:14px;padding:22px 26px;display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between}
+footer p{max-width:62ch}footer nav{display:flex;gap:20px}
+@media(max-width:860px){.two,.steps{grid-template-columns:minmax(0,1fr)}.steps{gap:16px}}
+@media(max-width:1100px){#clock{display:none}}
+@media(max-width:800px){#clock{display:none}:root{--under:270px}.dock{gap:0}.dock button{padding:0 6px;min-width:36px}.dock span{display:none!important}
+#bar{padding-inline:4px}#bar .name{font-size:15px}.strip{font-size:13px;padding-inline:9px}#right{display:block;overflow:hidden;text-overflow:ellipsis;line-height:1.3;margin-left:8px}#land{bottom:-12%}.hour p{font-size:17px}.go{gap:8px}.btn{padding:0 18px;font-size:16px}#storm .bolt{left:72%;top:63%;height:15%}.card .map{width:36%}.card .map svg{width:calc(var(--p)*280);margin-left:calc(var(--p)*-8)}.say u,.say br{display:none}.say{padding-left:calc(var(--p)*8);padding-right:calc(var(--p)*14)}.left{right:calc(var(--p)*14)}.say b{white-space:nowrap}.cmd{flex-wrap:wrap}.cmd code{flex-basis:100%}.cmd button{width:100%}.cmd{padding:10px 14px 14px}}
+@media(max-width:800px){#top>div{top:calc(min(560px,100vw - 24px)*.3 + 96px)}}
+@media(max-height:720px){:root{--w:min(860px,100vw - 250px,92svh);--under:calc(var(--w)*.325 + 80px)}#land{bottom:-24%}h1{font-size:clamp(38px,5vw,60px)}h2{font-size:clamp(30px,3.6vw,44px)}.hour p{margin-top:10px;font-size:17px}.go{margin-top:18px}}
+@media(max-height:720px) and (max-width:800px){:root{--under:254px}}
+@media(max-width:350px){.dock button{padding:0 4px;min-width:31px}}
+@media(max-height:600px) and (max-width:800px){h1{font-size:34px}#top .btn{min-height:44px}#top>div{top:calc(min(560px,100vw - 24px)*.3 + 76px)}#top p{font-size:16px;line-height:1.35}#next{min-height:36px;bottom:10px;font-size:15px}}
+@media(max-height:480px){:root{--w:100svh;--under:calc(var(--w)*.325 + 14px)}.dock{display:none}h1,h2{font-size:32px}.hour .at{margin:0;font-size:16px}.hour p{font-size:15px;margin-top:6px}.go{margin-top:12px}.btn{min-height:44px}#top>div{top:var(--under)}#next{left:auto;right:12px;translate:none;bottom:12px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
-<div id="notch">
-  <div class="shape">
-    <div class="view" aria-hidden="true"></div>
-    <button class="strip" id="strip" aria-expanded="false" aria-controls="dock"><span><i></i><b>Somewhere Between…</b></span><span id="status">Point here</span></button>
+<div id="desk" data-sky="0" aria-hidden="true">
+  <div class="sky" style="background:linear-gradient(#f9b9a0,#ffe6c2 62%)"></div>
+  <div class="sky" style="background:linear-gradient(#7cc4e4,#dff3ec 62%)"></div>
+  <div class="sky" style="background:linear-gradient(#5db4e6,#cfeef6 62%)"></div>
+  <div class="sky" style="background:linear-gradient(#2a353d,#61726f 72%)"></div>
+  <div class="sky" style="background:linear-gradient(#f7a94e,#ffdf98 62%)"></div>
+  <div class="sky" style="background:linear-gradient(#0a1c2d,#1b4a63 66%)"></div>
+  <div id="stars"></div><div id="moon"></div><div id="sun"></div>
+  <div id="storm">
+    <svg class="bolt" viewBox="0 0 120 300" preserveAspectRatio="xMidYMin meet"><path fill="#fff3b8" d="M70 0L28 128h30L20 300 104 98H70L98 0z"/></svg>
+    <svg viewBox="0 0 1600 420" preserveAspectRatio="xMidYMin slice"><path fill="#3f4c53" d="M0 0h1600v232c-70 44-150 30-190-6-50 62-170 66-226 10-60 52-190 56-250-4-54 60-200 62-262 6-64 54-190 52-244-6-60 48-170 48-216 0-50 40-150 44-212-6z"/><path fill="#2c373e" d="M0 0h1600v140c-60 46-170 44-216 4-60 50-196 48-250-4-60 48-200 50-262 2-62 46-180 46-240-4-54 48-190 50-250 0-60 44-150 42-190 6-50 34-130 34-192-10z"/></svg>
+    <div id="rain"></div>
   </div>
-  <div class="dock" id="dock" role="group" aria-label="Pages in the notch"></div>
+  <svg id="land" viewBox="0 0 1600 440" preserveAspectRatio="xMaxYMax slice">
+    <g style="fill:var(--cloud)"><path d="M150 96c0-20 30-26 42-12 8-26 52-26 60-2 26-10 52 0 52 14z"/></g>
+    <path style="fill:var(--far)" d="M0 150C120 96 190 84 290 118c70-54 150-60 236 2 80 22 130 26 190 30z"/>
+    <path style="fill:var(--sea)" d="M0 149h1600v300H0z"/>
+    <g style="fill:var(--shine)"><path d="M880 168h210q8 4 0 8H880q-8-4 0-8zM820 204h150q8 4 0 8H820q-8-4 0-8zM1000 236h120q8 4 0 8h-120q-8-4 0-8zM700 262h90q7 4 0 8h-90q-7-4 0-8zM560 190h70q6 3 0 6h-70q-6-3 0-6z"/></g>
+    <linearGradient id="fade"><stop stop-color="#ffe9a6" stop-opacity="0"/><stop offset="1" stop-color="#ffe9a6"/></linearGradient><path id="beam" fill="url(#fade)" d="M1322 74L620 20v130z"/>
+    <path style="fill:var(--hill)" d="M1080 450c40-120 90-190 170-214 60-22 100-22 150-6 80 0 140-34 200-60v280z"/>
+    <path style="fill:var(--shade)" d="M1250 236c-20 50 30 70 14 110-14 36-70 50-80 104h416V250c-60 40-130 30-190 10-60-20-110-26-160-24z"/>
+    <path style="fill:var(--tower)" d="M1303 88h38l12 146h-62z"/><path style="fill:var(--dusk)" d="M1326 88h15l12 146h-20z"/>
+    <path fill="#c8402f" d="M1299.500 134h45l3.500 40h-52zM1300 60q22-26 44 0z"/>
+    <path style="fill:var(--lamp)" d="M1306 60h32v24h-32z"/><path fill="#26333a" d="M1296 82h52v8h-52z"/>
+    <path style="fill:var(--near)" d="M0 330c120-60 250-60 370-10 130 54 240 100 420 96 190-4 330-40 480-34 130 6 230 30 330 10v60H0z"/>
+  </svg>
 </div>
 
-<header class="hero" id="top" data-page="home" data-status="Point here">
-  <div class="bar"><div><a class="name" href="#top">SmartNotch</a><a class="opt" href="#music">Features</a><a class="opt" href="#privacy">Privacy</a></div><div><a class="opt" href="https://github.com/jferperez27/SmartNotch">GitHub</a><a href="#install">Download</a></div></div>
-  <h1>The notch, put to work</h1>
-  <p>SmartNotch is a free notch app for Mac. It turns the black cutout at the top of your MacBook into a calm, live space for your music, your meetings, your Mac and your AI agents.</p>
-  <div class="go"><a class="btn" href="https://github.com/jferperez27/SmartNotch/releases/latest">Download for Mac</a><a class="btn line" href="https://github.com/jferperez27/SmartNotch">View the source</a></div>
-  <small>Free and open source. macOS 14 or newer.</small>
-</header>
+<div id="notch">
+  <div class="shape">
+    <div class="view" aria-hidden="true">
+      <video data-id="greeting" data-once muted playsinline preload="auto" poster="media/notch-greeting.jpg" src="media/notch-greeting.mp4"></video>
+      <img data-id="home" src="media/page-home.webp" alt="">
+      <video data-id="nowPlaying" muted loop playsinline preload="metadata" poster="media/notch-music.jpg" src="media/notch-music.mp4"></video>
+      <video data-id="agents" muted loop playsinline preload="metadata" poster="media/notch-agents.jpg" src="media/notch-agents.mp4"></video>
+      <img data-id="calendar" src="media/page-calendar.webp" alt=""><img data-id="timer" src="media/page-timer.webp" alt=""><img data-id="stats" src="media/page-stats.webp" alt="">
+      <img data-id="messages" src="media/page-messages.webp" alt=""><img data-id="mail" src="media/page-mail.webp" alt=""><img data-id="shelf" src="media/page-shelf.webp" alt="">
+      <div class="card" data-id="storm">
+        <b class="tag"><svg viewBox="0 0 24 24"><path d="M12 3.500L22 20.500H2z"/></svg>WEATHER ALERT</b>
+        <div class="map"><svg viewBox="0 0 280 201" preserveAspectRatio="xMinYMid slice">
+          <path fill="#1f2022" d="M0 0h280v201H0z"/><path fill="none" stroke="#1b3140" stroke-width="9" d="M148-5c-6 40 30 60 20 100s-40 60-30 112"/>
+          <path fill="none" stroke="#3a3c40" stroke-width="1.500" d="M0 150L280 118M40 0l34 201M0 52l280 34M222 0l-14 201M120 201L280 20"/>
+          <g id="echo" opacity=".62"></g>
+          <clipPath id="warned"><path d="M-26 188L-61 75 317-87 359 143z"/></clipPath>
+          <path fill="#ff5c4d" fill-opacity=".1" d="M-26 188L-61 75 317-87 359 143z"/>
+          <path clip-path="url(#warned)" fill="#fff" fill-opacity=".26" stroke="#fff" stroke-opacity=".8" stroke-dasharray="4 4" d="M63 116L516-166Q620-60 597 153z"/>
+          <path fill="none" stroke="#fff" stroke-width="4.500" d="M-26 188L-61 75 317-87 359 143z"/><path fill="none" stroke="#ff5c4d" stroke-width="2.500" d="M-26 188L-61 75 317-87 359 143z"/>
+          <g transform="translate(63 116)"><g class="spin" fill="none" stroke-linecap="round"><path id="arcs" stroke="#000" stroke-width="6.500" d="M14 0A14 14 0 0 1-2.400 13.800M-14 0A14 14 0 0 1 2.400-13.800"/><path stroke="#fff" stroke-width="3.500" d="M14 0A14 14 0 0 1-2.400 13.800M-14 0A14 14 0 0 1 2.400-13.800"/></g><circle r="3.500" fill="#fff" stroke="#000"/></g>
+          <circle cx="197" cy="84" r="7.300" fill="#0a85ff" stroke="#fff" stroke-width="2.500"/>
+          <g fill="#fff" stroke="#000" stroke-width="2.500" paint-order="stroke" font-weight="700" font-size="12"><text x="63" y="150" text-anchor="middle" font-size="11">Rotation</text><text x="210" y="88">You</text></g>
+        </svg></div>
+        <div class="say"><b>Test: Tornado warning</b><strong>Take cover now</strong><em>Lowest floor, interior room, away from windows.</em><i>Rotation about 7 mi west, moving east at 36 mph<br><u>Rotation seen on radar. Position estimated from the 3:05 PM report.</u></i><span><s class="on">Open radar</s><s>Full alert</s></span></div>
+        <div class="left"><strong>45 min</strong>until 3:56 PM</div>
+      </div>
+      <time></time>
+    </div>
+    <button class="strip" id="strip" aria-label="Open the notch" aria-expanded="false" aria-controls="dock"><span id="left"></span><span id="right"></span></button>
+  </div>
+  <div class="dock" id="dock" role="group" aria-label="Pages in the notch">
+    <button data-id="home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span>Home</span></button>
+    <button data-id="nowPlaying" aria-label="Now Playing" title="Now Playing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg><span>Now Playing</span></button>
+    <button data-id="stats" aria-label="Stats" title="Stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 14l3-4 3 3 5-7"/></svg><span>Stats</span></button>
+    <button data-id="agents" aria-label="Agents" title="Agents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4l1.8 5.2L18 11l-5.200 1.800L11 18l-1.800-5.200L4 11l5.200-1.800zM18.500 16v5M16 18.500h5"/></svg><span>Agents</span></button>
+    <button data-id="messages" aria-label="Messages" title="Messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c5 0 8.500 3 8.500 7s-3.500 7-8.500 7c-1 0-2-.1-2.900-.4L5 19.500l.9-3.300C4.400 14.900 3.500 13 3.500 11c0-4 3.500-7 8.500-7z"/></svg><span>Messages</span></button>
+    <button data-id="mail" aria-label="Gmail" title="Gmail"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5.500" width="17" height="13" rx="2.500"/><path d="M4 7.500l8 6 8-6"/></svg><span>Gmail</span></button>
+    <button data-id="shelf" aria-label="Shelf" title="Shelf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 13l3-7h11l3 7v5h-17zM3.500 13H9l1 2h4l1-2h5.500"/></svg><span>Shelf</span></button>
+    <button data-id="calendar" aria-label="Calendar" title="Calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.500"/><path d="M4 10h16M8.500 3v3M15.500 3v3"/></svg><span>Calendar</span></button>
+    <button data-id="timer" aria-label="Timer" title="Timer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.500"/><path d="M12 9v4l2.500 2M10 3h4"/></svg><span>Timer</span></button>
+  </div>
+</div>
+<nav id="bar" aria-label="Main"><div><a class="name" href="#top">SmartNotch</a><a href="#yours">Customize</a><a href="#privacy">Privacy</a></div><div><a href="https://github.com/jferperez27/SmartNotch">GitHub</a><a href="#install">Install</a><span id="clock" aria-hidden="true">7:21 AM</span></div></nav>
+
+<button id="next"><span>Scroll through the day</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5.500 12.500L12 19l6.500-6.500"/></svg></button>
 
 <main>
-<section id="music" data-page="nowPlaying" data-status="Now playing"><div class="wrap">
-  <div class="head"><h2>A record player for whatever’s playing</h2><p>Spotify, Apple Music or a browser tab. Drag the needle to seek, click the record to pause, and click the lyrics to fill the notch with them, in time with the song.</p></div>
-  <figure><video data-v="lyrics" width="1600" height="514" aria-label="A spinning record with synced lyrics, which then expand to fill the notch"></video></figure>
+<div id="day">
+<header class="hour now" id="top" data-clock="7:21 AM" data-sky="0" data-views="greeting"><div>
+  <h1>The notch, put to work</h1>
+  <p>SmartNotch turns the black cutout at the top of your MacBook into a live space for your music, your meetings, your Mac and your AI agents. It’s free and open source.</p>
+  <div class="go"><a class="btn" href="#install">Get SmartNotch</a><a class="btn alt" href="https://github.com/jferperez27/SmartNotch">View the source</a></div>
+</div></header>
+<section class="hour" data-clock="7:24 AM" data-sky="0" data-views="greeting"><div>
+  <p class="at">7:24 AM</p><h2>It wakes up when you do</h2>
+  <p>Unlock your Mac and a sleepy sun shows you the day: your events, the weather and what came in overnight. Step away later and it catches you up.</p>
 </div></section>
-
-<section id="agents" data-page="agents" data-status="Needs you" data-color="#ffd23f"><div class="wrap">
-  <div class="head"><h2>Know when your AI agents need you</h2><p>Follow Claude Code, Codex, Gemini, Cursor or any long-running script: the current step, real progress, and the question it’s stuck on. One click takes you there to answer.</p></div>
-  <figure><video data-v="agents" width="1600" height="560" aria-label="Five agents in a list; one works through its steps, another asks to run a test suite"></video></figure>
+<section class="hour" id="music" data-clock="9:05 AM" data-sky="1" data-views="nowPlaying"><div>
+  <p class="at">9:05 AM</p><h2>Put a record on</h2>
+  <p>Spotify, Apple Music or a browser tab. Drag the needle to seek, click the record to pause, and click the lyrics to fill the notch with them, in time with the song.</p>
 </div></section>
+<section class="hour" data-clock="10:19 AM" data-sky="1" data-views="calendar,timer"><div>
+  <p class="at">10:19 AM</p><h2>See how long you’ve got</h2>
+  <p>Know when you’re free until, then join Zoom, Meet, Teams or Webex in one click. The focus timer plans as many rounds as it can before your next meeting.</p>
+</div></section>
+<section class="hour" data-clock="12:10 PM" data-sky="2" data-views="stats"><div>
+  <p class="at">12:10 PM</p><h2>Your Mac, in plain words</h2>
+  <p>A sentence first, graphs second: how it’s doing, what’s working hardest and how long the battery will last. Click any metric for its last ten minutes.</p>
+</div></section>
+<section class="hour" id="agents" data-clock="2:05 PM" data-sky="2" data-views="agents"><div>
+  <p class="at">2:05 PM</p><h2>Know when an agent needs you</h2>
+  <p>Follow Claude Code, Codex, Gemini, Cursor or any long-running script: the current step, real progress, and the question it’s stuck on. One click takes you there to answer.</p>
+</div></section>
+<section class="hour" id="weather" data-clock="3:11 PM" data-sky="3" data-views="storm"><div>
+  <p class="at">3:11 PM</p><h2>A warning that says what to do</h2>
+  <p>In the US, official tornado warnings open the notch with what to do first, and where the storm is on radar. It’s an extra, and doesn’t replace official emergency alerts.</p>
+</div></section>
+<section class="hour" data-clock="5:48 PM" data-sky="4" data-views="messages,mail"><div>
+  <p class="at">5:48 PM</p><h2>Reply without switching apps</h2>
+  <p>Answer iMessages from the notch, and clear your Gmail inbox: archive, star, mark as read or reply. Both stay off until you connect them.</p>
+</div></section>
+<section class="hour" id="quiet" data-clock="10:40 PM" data-sky="5" data-closed><div>
+  <p class="at">10:40 PM</p><h2>The rest of the time, it’s just a notch</h2>
+  <p>Charging, headphones, volume, a message, an agent finishing: each appears for a moment, then gets out of the way. Every one has its own switch.</p>
+</div></section>
+</div>
 
-<section id="day" data-page="calendar" data-status="Design review 11:30" data-color="#8ab8ff"><div class="wrap">
-  <div class="head"><h2>Your day, without opening a calendar</h2><p>See when you’re free until and what’s next, and join Zoom, Meet, Teams or Webex in one click. The notch peeks a few minutes before you’re due.</p></div>
-  <img src="media/calendar.webp" width="1640" height="573" loading="lazy" alt="Free until 11:30 AM, with the week, an hour-by-hour tape of today and a Join button">
-  <div class="pair">
-    <div class="stack"><img src="media/timer.webp" width="1640" height="464" loading="lazy" alt="A focus plan with two more rounds laid out before a design review"><div><h3>Focus that fits</h3><p>The timer plans as many rounds as it can before your next meeting.</p></div></div>
-    <div class="stack"><figure><video data-v="greeting" width="1600" height="498" aria-label="A sleepy sun wakes up and settles on an arc of the day’s events"></video></figure><div><h3>A proper good morning</h3><p>Your events, the weather and what came in overnight. Step away later and it catches you up.</p></div></div>
+<div id="windows" data-clock="10:40 PM" data-sky="5" data-closed>
+<section class="win" id="install"><header>Install</header><div class="in">
+  <h2>Install it with one line</h2>
+  <p>It downloads the latest release, checks it, puts SmartNotch in Applications and opens it. You need macOS 14 or newer.</p>
+  <div class="cmd"><code id="line">curl -fsSL https://jferperez27.github.io/SmartNotch/install.sh | zsh</code><button data-copy="line">Copy</button></div>
+  <ol class="steps"><li><h3>Copy the line</h3><p>Use the button above.</p></li><li><h3>Open Terminal</h3><p>Press <kbd>⌘ Space</kbd>, type Terminal and press <kbd>Return</kbd>.</p></li><li><h3>Paste, then Return</h3><p>Press <kbd>⌘ V</kbd>, then <kbd>Return</kbd>. Look up at your notch.</p></li></ol>
+  <div class="why">
+  <details><summary>Why Terminal?</summary><p>SmartNotch isn’t notarized by Apple, so macOS blocks a copy downloaded in a browser until you unblock it. A copy fetched in Terminal opens straight away. The script never asks for your password, and you can <a href="install.sh">read it first</a>. After that, SmartNotch updates itself when you click Update, from version 0.4.0 on.</p></details>
+  <details><summary>Download it yourself instead</summary><ol><li><a href="https://github.com/jferperez27/SmartNotch/releases/latest">Download the latest release</a>, unzip it and move SmartNotch to Applications.</li><li>Unblock it once by running this in Terminal:<div class="cmd"><code id="unblock">xattr -dr com.apple.quarantine /Applications/SmartNotch.app</code><button data-copy="unblock">Copy</button></div></li><li>Open SmartNotch.</li></ol></details>
+  <details><summary>Build it from source</summary><p>With Xcode 16 or newer, one script builds and installs it. <a href="https://github.com/jferperez27/SmartNotch#build-from-source">See the steps on GitHub</a>.</p></details>
   </div>
 </div></section>
 
-<section id="stats" data-page="stats" data-status="CPU 42%" data-color="#7fe0cf"><div class="wrap">
-  <div class="head"><h2>Your Mac, in plain words</h2><p>A sentence first, graphs second: how it’s doing, what’s working hardest and how long the battery will last. Click any metric for its last ten minutes.</p></div>
-  <img src="media/stats.webp" width="1640" height="573" loading="lazy" alt="Running comfortably, with a CPU chart, a list of metrics and the busiest apps">
-</div></section>
-
-<section id="inbox" data-page="messages" data-status="2 new messages" data-color="#7ce08a"><div class="wrap">
-  <div class="head"><h2>Reply without switching apps</h2><p>Answer iMessages from the notch, and clear your Gmail inbox: archive, star, mark as read or reply. Both stay off until you connect them.</p></div>
-  <div class="pair" style="margin-top:0"><img src="media/messages.webp" width="1640" height="519" loading="lazy" alt="Two conversations, an unread badge and a reply field"><img src="media/mail.webp" width="1640" height="519" loading="lazy" alt="An unread inbox and an open message with Archive, Read and Reply"></div>
-</div></section>
-
-<section id="alerts" data-page="home" data-status="Charging 64%" data-color="#5fe07a"><div class="wrap">
-  <div class="head"><h2>Small moments, then out of the way</h2><p>Charging, headphones, volume, low battery, Wi-Fi, a new message, an agent finishing. Each appears for a moment, and each has its own switch. Or keep the strip open and let it rotate.</p></div>
-  <div class="stack">
-    <figure><video data-v="activities" width="1600" height="132" aria-label="Alerts in turn: charging, AirPods, volume, a message, an agent finishing, low battery"></video></figure>
-    <figure><video data-v="ambient" width="1600" height="132" aria-label="The strip with the current song, and CPU, memory and the next event taking turns"></video></figure>
-    <img src="media/weather.webp" width="1640" height="519" loading="lazy" alt="A test tornado warning with a red glow: Take cover now, lowest floor, interior room, away from windows">
-  </div>
-  <p class="note">Severe weather warnings come from the US National Weather Service. SmartNotch can be late or miss one, and does not replace official emergency alerts.</p>
-</div></section>
-
-<section id="yours" data-page="home" data-status="Edit mode"><div class="wrap">
-  <div class="head"><h2>Press, hold, rearrange</h2><p>Hold any widget and they all start to jiggle, just like on your phone. Drag them around, resize them, add pages, or pick new ones from the gallery.</p></div>
-  <figure><video data-v="customize" width="1600" height="420" aria-label="Jiggling widgets, with the CPU widget being dragged to a new place"></video></figure>
+<section class="win" id="yours"><header>Customize</header>
+  <figure><video id="edit" muted loop playsinline preload="metadata" width="1600" height="422" poster="media/customize.jpg" src="media/customize.mp4" aria-label="Jiggling widgets, with the CPU widget being dragged to a new place"></video></figure>
+  <div class="in"><h2>Press, hold, rearrange</h2>
+  <p>Hold any widget and they all start to jiggle, just like on your phone. Drag them around, resize them, add pages, or pick new ones from the gallery.</p>
   <div class="also">
     <div><h3>File shelf</h3><p>Drop files on the notch, then drag them out anywhere or AirDrop them.</p></div>
     <div><h3>Mirror</h3><p>Check your camera before a call.</p></div>
     <div><h3>Market ticker</h3><p>Keep an eye on any symbol you like.</p></div>
     <div><h3>Every display</h3><p>Screens without a notch get a pill, or nothing at all.</p></div>
     <div><h3>Lock it open</h3><p>Keep the notch open on one display, or on all of them.</p></div>
+    <div><h3>Rain on the way</h3><p>Hear about it when rain is about to start.</p></div>
   </div>
 </div></section>
 
-<section id="privacy" data-page="home" data-status="On your Mac"><div class="wrap facts">
+<div class="two">
+<section class="win" id="privacy"><header>Privacy</header><div class="in">
   <h2>What’s on your Mac stays on your Mac</h2>
   <dl>
     <div><dt>No account, no analytics</dt><dd>There’s no SmartNotch server. Your settings, shelf and agent history are files on your Mac.</dd></div>
     <div><dt>It asks only when you turn something on</dt><dd>Calendar, messages, mail, weather and the camera are off until you choose them.</dd></div>
-    <div><dt>A short list of connections</dt><dd>Lyrics are looked up on LRCLIB by song. Gmail, weather and market quotes go straight to their own services, and only if you use them.</dd></div>
+    <div><dt>A short list of connections</dt><dd>Lyrics are looked up on LRCLIB by song, and the app asks GitHub for new versions. Gmail, weather and market quotes go straight to their own services, and only if you use them.</dd></div>
     <div><dt>Open source, MIT licensed</dt><dd>Native Swift with no third-party dependencies. <a href="https://github.com/jferperez27/SmartNotch">Read every line</a>.</dd></div>
   </dl>
 </div></section>
-
-<section id="questions" data-page="home" data-status="Questions"><div class="wrap facts">
+<section class="win" id="questions"><header>Questions</header><div class="in">
   <h2>Questions people ask</h2>
   <dl>
     <div><dt>What is a notch app?</dt><dd>An app that makes use of the camera cutout on newer MacBooks. SmartNotch rests as a slim strip around it and opens into widgets, music controls and alerts when you point at it.</dd></div>
@@ -185,108 +321,137 @@ footer nav{display:flex;gap:20px}footer p{max-width:62ch}
     <div><dt>Does it work with Spotify and Apple Music?</dt><dd>Yes, along with browsers and most players that show up in the Mac’s own Now Playing controls.</dd></div>
   </dl>
 </div></section>
+</div>
+<footer><p>The people, songs and projects shown are made up, the storm and its radar are drawn, and the times are set to match the page. Weather warnings come from the US National Weather Service. SmartNotch can be late or miss one, and does not replace official emergency alerts. SmartNotch isn’t affiliated with Apple, Anthropic, OpenAI, Google, Cursor or Spotify.</p><nav><a href="https://github.com/jferperez27/SmartNotch">GitHub</a><a href="https://github.com/jferperez27/SmartNotch/issues">Report a problem</a></nav></footer>
+</div>
 </main>
-
-<div class="end" id="install" data-page="home" data-status="Ready?"><div class="wrap">
-  <h2>Up and running in a minute</h2>
-  <ol>
-    <li><h3>Download it</h3><p>Unzip the latest release and move SmartNotch to Applications.</p><div class="go" style="margin-top:14px"><a class="btn" href="https://github.com/jferperez27/SmartNotch/releases/latest">Download for Mac</a></div></li>
-    <li><h3>Unblock it once</h3><p>It isn’t notarized by Apple, so macOS stops it the first time. Run this in Terminal:</p><div class="cmd"><code id="cmd">xattr -dr com.apple.quarantine /Applications/SmartNotch.app</code><button id="copy">Copy</button></div></li>
-    <li><h3>Look up</h3><p>Open SmartNotch and point at your notch. Prefer to build it yourself? The <a href="https://github.com/jferperez27/SmartNotch#build-from-source">source</a> installs with one script.</p></li>
-  </ol>
-  <footer><p>The people, songs and projects shown are made up. SmartNotch isn’t affiliated with Apple, Anthropic, OpenAI, Google, Cursor or Spotify.</p><nav><a href="https://github.com/jferperez27/SmartNotch">GitHub</a><a href="https://github.com/jferperez27/SmartNotch/issues">Report a problem</a></nav></footer>
-</div></div>
 
 <script>
 {
 const $ = (s, r = document) => r.querySelector(s), all = (s, r = document) => [...r.querySelectorAll(s)];
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, hovers = matchMedia('(hover: hover)').matches;
-// id, label, height in points (every page is 740 wide), icon
-const pages = [
-  ['home', 'Home', 196, '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'],
-  ['nowPlaying', 'Now Playing', 196, '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'],
-  ['stats', 'Stats', 240, '<path d="M4 4v16h16M8 14l3-4 3 3 5-7"/>'],
-  ['agents', 'Agents', 240, '<path d="M11 4l1.8 5.2L18 11l-5.200 1.800L11 18l-1.800-5.200L4 11l5.200-1.800zM18.500 16v5M16 18.500h5"/>'],
-  ['messages', 'Messages', 220, '<path d="M12 4c5 0 8.500 3 8.500 7s-3.500 7-8.500 7c-1 0-2-.1-2.900-.4L5 19.500l.9-3.300C4.400 14.900 3.500 13 3.500 11c0-4 3.500-7 8.500-7z"/>'],
-  ['mail', 'Gmail', 220, '<rect x="3.500" y="5.500" width="17" height="13" rx="2.500"/><path d="M4 7.500l8 6 8-6"/>'],
-  ['shelf', 'Shelf', 196, '<path d="M3.500 13l3-7h11l3 7v5h-17zM3.500 13H9l1 2h4l1-2h5.500"/>'],
-  ['calendar', 'Calendar', 240, '<rect x="4" y="5" width="16" height="15" rx="2.500"/><path d="M4 10h16M8.500 3v3M15.500 3v3"/>'],
-  ['timer', 'Timer', 196, '<circle cx="12" cy="13" r="7.500"/><path d="M12 9v4l2.500 2M10 3h4"/>'],
-];
-const notch = $('#notch'), shape = $('.shape'), strip = $('#strip'), status = $('#status');
-$('.view').innerHTML = pages.map(([id]) => `<img data-id="${id}" src="media/page-${id}.webp" alt="">`).join('');
-$('#dock').innerHTML = pages.map(([id, label, , icon]) => `<button data-id="${id}" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span>${label}</span></button>`).join('');
-let page = 'home', open = false, tour = null;
+const root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, hovers = matchMedia('(hover: hover)').matches;
+root.classList.add('js');
+// Each page's height as a share of its width, and where to crop it on a phone (none: show it whole).
+const pages = { greeting: [392 / 1316], home: [392 / 1480], nowPlaying: [390 / 1316], agents: [428 / 1316, 100], calendar: [480 / 1480, 4], timer: [392 / 1480, 4],
+  stats: [480 / 1480, 0], storm: [240 / 740, 0], messages: [440 / 1480, 0], mail: [440 / 1480, 79], shelf: [392 / 1480, 4] };
+const icon = {
+  music: '<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>',
+  power: '<rect x="2" y="7" width="17" height="10" rx="3"/><path d="M22 11v2M11.500 8.500l-3 4h4l-3 3.500"/>',
+  low: '<rect x="2" y="7" width="17" height="10" rx="3"/><path d="M22 11v2M6 10.500v3"/>',
+  ears: '<path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5.500A1.500 1.500 0 0 1 4 18.500zM20 14h-3v6h1.500a1.500 1.500 0 0 0 1.500-1.500z"/>',
+  sound: '<path d="M4 10v4h3l5 4V6L7 10zM16 9q2 3 0 6M19 7q3.500 5 0 10"/>',
+  chat: '<path d="M12 4c5 0 8.500 3 8.500 7s-3.500 7-8.500 7c-1 0-2-.1-2.900-.4L5 19.500l.9-3.300C4.400 14.900 3.500 13 3.500 11c0-4 3.500-7 8.500-7z"/>',
+  done: '<circle cx="12" cy="12" r="9"/><path d="M8 12.500l3 3 5-6"/>',
+};
+// The closed notch: icon, text, color, width.
+const rest = ['music', 'Point here', '#fff', 300];
+const alerts = [['power', 'Charging 64%', '#5fe07a', 340], ['ears', 'AirPods Pro 78%', '#fff', 370], ['sound', 'Volume 65%', '#fff', 330], ['chat', 'Lucas: Running 10 min late', '#7ce08a', 470], ['done', 'weather-app finished', '#ff9d76', 420], ['low', 'Low battery 10%', '#ffa03c', 360]];
+if (!hovers) rest[1] = 'Tap here';
+
+{
+  const blob = (x, y, cx, cy, rx, ry, turn = 0) => { const a = x - cx, b = y - cy, c = Math.cos(turn), s = Math.sin(turn); return Math.exp(-(((a * c + b * s) / rx) ** 2) - ((b * c - a * s) / ry) ** 2); };
+  const colors = ['#1c8a3a', '#2fc04a', '#f2e13c', '#f29a2e', '#e2382c', '#b3178f'], cells = colors.map(() => '');
+  for (let y = 0; y < 201; y += 4) for (let x = 0; x < 280; x += 4) {
+    const rough = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453, noise = (rough - Math.floor(rough) - .5) * .09;
+    const v = 1.05 * blob(x, y, 62, 66, 46, 25, -.35) + .8 * blob(x, y, 118, 40, 74, 34, -.3) + .75 * blob(x, y, 38, 104, 11, 27, .1) + .6 * blob(x, y, 52, 133, 21, 9, -.2) - .5 * blob(x, y, 66, 110, 13, 13) + .3 * blob(x, y, 10, 20, 40, 40) + noise;
+    const level = Math.floor((v - .16) / .155);
+    if (level >= 0) cells[Math.min(5, level)] += `M${x} ${y}h4v4h-4z`;
+  }
+  $('#echo').innerHTML = cells.map((d, i) => `<path fill="${colors[i]}" d="${d}"/>`).join('');
+}
+const notch = $('#notch'), shape = $('.shape'), strip = $('#strip'), desk = $('#desk'), sun = $('#sun'), day = $('#day');
+const scenes = all('[data-clock]'), hours = all('.hour');
+let page = 'greeting', open = false, scene = null, note = rest, timer = null;
 
 const size = () => {
-  const vw = document.documentElement.clientWidth, w = Math.min(740, vw - 24), h = pages.find(p => p[0] === page)[2];
-  shape.style.setProperty('--w', (open ? w : vw < 560 ? 176 : 360) + 'px');
-  shape.style.setProperty('--h', (open ? w * h / 740 : 36) + 'px');
+  const vw = root.clientWidth, small = vw <= 800 && innerHeight > 480, w = small ? Math.min(560, vw - 24) : Math.min(860, vw - 250, innerHeight * (innerHeight <= 480 ? 1 : innerHeight <= 720 ? .92 : 1.08)), [ratio, crop] = pages[page];
+  const cropped = small && crop !== undefined, h = cropped ? 180 : w * ratio, set = (k, v) => shape.style.setProperty(k, v);
+  set('--nw', (open ? w : small ? Math.min(note[3], vw - 212) : note[3]) + 'px');
+  // Hide menu items the notch would cover; those nearest the edges stay longest.
+  const side = (vw - (open ? w : small ? Math.min(note[3], vw - 212) : note[3])) / 2 - 10;
+  all('#bar div').forEach((group, right) => [...group.children].forEach(item => {
+    const box = item.getBoundingClientRect(); item.classList.toggle('under', (right ? vw - box.left - 10 : box.right - 10) > side);
+  }));
+  set('--nh', (open ? h : 36) + 'px');
+  set('--k', cropped ? h / (740 * ratio) : w / 740);
+  set('--x', (crop ?? 50) + '%');
+  set('--r', open ? Math.max(18, 28 * w / 740) + 'px' : '13px');
 };
+const play = () => all('.view video').forEach(v => {
+  if (open && !calm && v.dataset.id === page) { if (!(v.ended && v.dataset.once !== undefined)) v.play().catch(() => {}); } else v.pause();
+});
 const show = id => {
   page = id;
-  all('.view img').forEach(i => i.classList.toggle('on', i.dataset.id === id));
-  all('#dock button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === id));
-  size();
+  all('.view [data-id]').forEach(i => i.classList.toggle('on', i.dataset.id === id));
+  all('#dock button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === (id === 'greeting' || id === 'storm' ? 'home' : id)));
+  notch.classList.toggle('alarm', id === 'storm');
+  size(); play();
 };
-const set = on => { open = on; notch.classList.toggle('open', on); strip.setAttribute('aria-expanded', on); size(); };
-const stopTour = () => { clearInterval(tour); tour = null; };
-const atTop = () => scrollY < 60;
+const set = on => { open = on; notch.classList.toggle('open', on); strip.setAttribute('aria-expanded', on); size(); play(); };
+const say = n => {
+  note = n;
+  $('#left').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icon[n[0]]}</svg>`;
+  $('#right').textContent = n[1]; strip.style.color = n[2]; size();
+};
+const hold = () => { clearInterval(timer); timer = null; };
+
+const enter = s => {
+  scene = s; hold();
+  const { clock, sky, views, closed } = s.dataset, list = views ? views.split(',') : [];
+  scenes.forEach(x => x.classList.toggle('now', x === s));
+  desk.dataset.sky = sky; root.classList.toggle('night', sky === '3' || sky === '5');
+  all('.sky').forEach((x, i) => x.classList.toggle('on', i <= +sky));
+  $('#clock').textContent = clock; $('.view time').textContent = clock;
+  const at = hours.indexOf(s);
+  $('#next').classList.toggle('off', at < 0);
+  if (at >= 0) $('#next span').textContent = at === 0 ? 'Scroll through the day' : at === hours.length - 1 ? 'Install' : 'Next: ' + hours[at + 1].dataset.clock;
+  say(rest);
+  if (closed === undefined) { show(list[0]); set(true); } else if (!notch.matches(':hover')) set(false);
+  if (calm) return;
+  let n = 0;
+  if (list.length > 1) timer = setInterval(() => { if (!document.hidden) show(list[++n % list.length]); }, 4500);
+  if (s.id === 'quiet') { say(alerts[0]); timer = setInterval(() => { if (!document.hidden && !open) say(alerts[++n % alerts.length]); }, 2200); }
+};
+const follow = () => {
+  const here = scenes.filter(s => s.getBoundingClientRect().top < innerHeight * .5).pop() || scenes[0];
+  if (here !== scene) enter(here);
+  // The sun climbs on the notch's left, slips behind it at noon and sets on its right.
+  // Phones have no room beside the notch, so there it crosses below the text.
+  const vw = root.clientWidth, f = Math.max(0, scrollY / hours[1].offsetTop), i = Math.min(7, Math.floor(f)), t = Math.max(0, Math.min(1, (Math.min(8, f) - i - .25) / .7)), ease = t * t * (3 - 2 * t);
+  const between = list => list[i] + (list[i + 1] - list[i]) * ease;
+  const small = vw <= 800 && innerHeight > 480, edge = (vw - Math.min(860, vw - 250, innerHeight * 1.08)) / 4;
+  const x = small ? between([12, 22, 33, 44, 56, 67, 74, 80, 90]) * vw / 100 : between([0, 0, 0, 0, 1, 1, 1, 1, 1]) * (vw - 2 * edge) + edge;
+  const y = between(small ? [76, 74, 72, 71, 71, 72, 73, 75, 96] : [69, 50, 33, 21, 21, 33, 45, 56, 96]);
+  sun.style.transform = `translate(${x}px,${y * desk.clientHeight / 100}px)`;
+};
+
+$('#next').addEventListener('click', () => { hold(); (hours[hours.indexOf(scene) + 1] || $('#install')).scrollIntoView(); });
 
 let leaving;
+const inDay = () => scene.dataset.closed === undefined;
 if (hovers) {
-  notch.addEventListener('pointerenter', () => { clearTimeout(leaving); stopTour(); set(true); });
-  notch.addEventListener('pointerleave', () => { leaving = setTimeout(() => { if (!atTop() && !notch.contains(document.activeElement)) set(false); }, 350); });
+  notch.addEventListener('pointerenter', () => { clearTimeout(leaving); if (!open) { hold(); if (page === 'greeting' || page === 'storm') show('home'); set(true); } });
+  notch.addEventListener('pointerleave', () => { leaving = setTimeout(() => { if (!inDay() && !notch.contains(document.activeElement)) set(false); }, 350); });
 }
-strip.addEventListener('click', () => { stopTour(); set(true); });
-$('#dock').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { stopTour(); show(b.dataset.id); if (e.detail) b.blur(); } });
-addEventListener('keydown', e => { if (e.key === 'Escape') { stopTour(); set(false); strip.focus(); } });
-document.addEventListener('pointerdown', e => { if (open && !atTop() && !notch.contains(e.target)) set(false); });
-
-// At the top the notch is open and tours its pages; below, it closes and follows what you're reading.
-let wasTop = null, current = null;
-const parts = all('[data-page]');
-const follow = () => {
-  const top = atTop();
-  if (top !== wasTop) {
-    wasTop = top;
-    if (!top) stopTour();
-    if (top || !notch.matches(':hover')) set(top);
-  }
-  const here = parts.filter(p => p.getBoundingClientRect().top < innerHeight * .4).pop() || parts[0];
-  if (here !== current) {
-    current = here;
-    status.textContent = here.dataset.status; status.style.color = here.dataset.color || '';
-    if (!open || top) show(here.dataset.page);
-  }
-};
+strip.addEventListener('click', () => { hold(); set(true); });
+$('#dock').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { hold(); show(b.dataset.id); if (e.detail) b.blur(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && open) { hold(); set(false); if (notch.contains(document.activeElement)) strip.focus(); } });
+document.addEventListener('pointerdown', e => { if (open && !inDay() && !notch.contains(e.target)) set(false); });
 addEventListener('scroll', follow, { passive: true });
-addEventListener('resize', size);
-if (!hovers) parts[0].dataset.status = status.textContent = 'Tap here';
-show('home');
-setTimeout(() => {
-  follow();
-  if (!calm && atTop()) {
-    const order = ['home', 'nowPlaying', 'agents', 'calendar', 'stats', 'timer']; let n = 0;
-    tour = setInterval(() => { if (!document.hidden) show(order[++n % order.length]); }, 3200);
-  }
-}, calm ? 0 : 150);
+addEventListener('resize', () => { size(); follow(); });
+say(rest); show('greeting'); size(); document.fonts?.ready.then(size);
+setTimeout(follow, calm ? 0 : 350);
 
-// Videos play only while they're on screen.
-const seen = new IntersectionObserver(list => list.forEach(({ target: v, isIntersecting }) => {
-  if (calm) return;
-  if (isIntersecting) v.play().catch(() => { v.controls = true; }); else v.pause();
-}), { threshold: .25 });
-all('video').forEach(v => {
-  Object.assign(v, { muted: true, loop: true, playsInline: true, preload: 'metadata', poster: `media/${v.dataset.v}.jpg`, src: `media/${v.dataset.v}.mp4`, controls: calm });
-  seen.observe(v);
-});
+const edit = $('#edit');
+const seen = new IntersectionObserver(([e]) => { if (calm) edit.controls = true; else if (e.isIntersecting) edit.play().catch(() => {}); else edit.pause(); }, { threshold: .25 });
+seen.observe(edit);
 
-$('#copy').addEventListener('click', async e => {
-  try { await navigator.clipboard.writeText($('#cmd').textContent); e.target.textContent = 'Copied'; }
-  catch { getSelection().selectAllChildren($('#cmd')); e.target.textContent = 'Selected'; }
-  setTimeout(() => { e.target.textContent = 'Copy'; }, 1800);
-});
+all('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+  const text = document.getElementById(b.dataset.copy);
+  try { await navigator.clipboard.writeText(text.textContent); b.textContent = 'Copied'; }
+  catch { getSelection().selectAllChildren(text); b.textContent = 'Selected'; }
+  setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+}));
 }
 </script>
 </body>

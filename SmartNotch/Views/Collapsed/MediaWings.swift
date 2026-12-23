@@ -1,36 +1,40 @@
 import SwiftUI
 
-/// Artwork in a wing. When symmetric wings give it extra room, it grows into art + title/artist
-/// instead of leaving black space beside the notch.
+/// The record in its sleeve. Beside anything but the visualizer the wing has room for the title and
+/// artist too, so they fill it instead of black space.
 struct ArtWing: View {
     @ObservedObject var media: MediaService
-    static let titleThreshold: CGFloat = 90
+    var side: WingSide = .left
+    static let titleThreshold: CGFloat = 76
+    private static let sleeve: CGFloat = 20, spacing: CGFloat = 7
+    /// Where the title starts: after the sleeve and the record showing past it.
+    static let titleInset = (sleeve * 1.28).rounded(.up) + spacing
 
     var body: some View {
         GeometryReader { g in
-            HStack(spacing: 7) {
-                ArtworkView(image: media.artwork, size: 22, cornerRadius: 6, isPlaying: media.isPlaying, accent: media.accent)
-                if g.size.width >= Self.titleThreshold, let np = media.nowPlaying {
-                    VStack(alignment: .leading, spacing: -1) {
-                        MarqueeText(text: np.title, font: .notch(10.5, .semibold), height: 13)
-                        Text(np.artist).font(.notch(8.5)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
-                    }
-                    .transition(.opacity)
-                }
+            let roomy = g.size.width >= Self.titleThreshold
+            HStack(spacing: Self.spacing) {
+                if side == .left { record }
+                if roomy, let np = media.nowPlaying { TrackLines(track: np, side: side).transition(.opacity) }
+                if side == .right { record }
             }
-            .frame(width: g.size.width, height: g.size.height, alignment: .leading)
-            .animation(.easeOut(duration: 0.25), value: g.size.width >= Self.titleThreshold)
+            .frame(width: g.size.width, height: g.size.height, alignment: side == .left ? .leading : .trailing)
+            .animation(.easeOut(duration: 0.25), value: roomy)
         }
+    }
+
+    private var record: some View {
+        SleeveAndDisc(image: media.artwork, size: Self.sleeve, playing: media.isPlaying, mirrored: side == .right)
     }
 }
 
-/// Decorative visualizer in the right wing.
+/// Decorative visualizer.
 struct VisualizerWing: View {
     @ObservedObject var media: MediaService
     @ObservedObject var audio: AudioLevelService
     var body: some View {
-        VisualizerBars(isPlaying: media.isPlaying, color: media.accent, height: 15,
-                       realLevels: audio.isActive ? audio.levels : nil)
+        VisualizerBars(isPlaying: media.isPlaying, color: media.isPlaying ? media.accent : TileInk.quiet, barCount: 5, height: 18,
+                       live: audio.isActive ? audio.levelUpdates : nil)
     }
 }
 

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The expanded notch body. Tabs live either in the floating dock below the notch (`NotchDock`)
-/// or inline in the band beside the camera; the selected tab fills the area below that band.
+/// The expanded notch body: the selected workspace page's tiles. Page buttons live either in the floating dock below the notch (`NotchDock`)
+/// or inline in the band beside the camera; the page fills the area below that band.
 struct ExpandedContainer: View {
     let layout: NotchLayout
     let env: WidgetEnvironment
@@ -11,57 +11,64 @@ struct ExpandedContainer: View {
     var openSettings: () -> Void = {}
 
     private var usesDock: Bool { layout.dockHeight > 0 }
+    static let sideInset: CGFloat = 30
+    static let bottomInset: CGFloat = 14
+    /// Width the page's tile grid gets inside the expanded body.
+    static func contentWidth(_ layout: NotchLayout) -> CGFloat {
+        layout.bodySize(for: .expanded).width - 2 * sideInset
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             Group { if usesDock { band } else { tabBar } }
                 .frame(height: layout.notch.height)
-            ZStack {
-                switch model.currentTab {
-                case .nowPlaying: NowPlayingExpandedView(media: env.media, lyrics: env.lyrics, artScale: env.albumArtScale)
-                case .stats: StatsTab(stats: env.stats)
-                case .agents: AgentsTabView(store: env.agents)
-                case .shelf:
-                    if let shelf = env.shelf { ShelfTabView(shelf: shelf) }
-                case .calendar: CalendarTabView(calendar: env.calendar)
-                case .timer: TimerTabView(timer: env.timer)
-                case .mirror: MirrorTabView(camera: env.camera)
-                case .messages:
-                    if let m = env.messages { MessagesTabView(messages: m, setComposing: env.setComposing) }
-                case .mail:
-                    if let m = env.mail {
-                        MailTabView(mail: m, setComposing: env.setComposing, openSettings: { env.openSettingsPage(.communication) })
-                    }
+            Group {
+                if let card = model.card {
+                    NotchCardView(card: card, env: env, model: model, close: {
+                        withAnimation(.easeOut(duration: 0.2)) {
+                            // From the radar or the full text, × goes back to the summary first.
+                            if model.weatherView != .summary { model.weatherView = .summary } else { model.card = nil }
+                        }
+                    })
+                } else if let page = model.currentPage {
+                    PageGrid(page: page, env: env, width: Self.contentWidth(layout))
                 }
             }
-            .id(model.currentTab)
+            .id(model.card.map { "card:\($0.title)" } ?? model.currentPage?.id)
             .transition(.opacity)
-            .padding(.horizontal, 30)
+            .padding(.horizontal, Self.sideInset)
             .padding(.top, 4)
-            .padding(.bottom, 14)
+            .padding(.bottom, Self.bottomInset)
             .frame(maxHeight: .infinity)
+            .zIndex(-1)   // a greeting's sky reaches up behind the band
         }
+    }
+
+    private func openWeather(_ alerts: [WeatherAlert]) {
+        withAnimation(.easeOut(duration: 0.2)) { model.card = .weather(alerts) }
     }
 
     private var tabBar: some View {
         HStack(spacing: 0) {
             HStack(spacing: 4) {
-                ForEach(model.tabs) { tab in
+                ForEach(model.pages) { page in
+                    let selected = model.currentPage?.id == page.id
                     Button {
-                        withAnimation(.easeOut(duration: 0.2)) { model.selected = tab }
+                        withAnimation(.easeOut(duration: 0.2)) { model.select(page.id) }
                     } label: {
-                        Image(systemName: tab.symbol)
+                        Image(systemName: page.symbol)
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.white.opacity(model.currentTab == tab ? 1 : 0.4))
+                            .foregroundStyle(.white.opacity(selected ? 1 : 0.4))
                             .frame(width: 28, height: 22)
-                            .background(Capsule().fill(.white.opacity(model.currentTab == tab ? 0.14 : 0)))
+                            .background(Capsule().fill(.white.opacity(selected ? 0.14 : 0)))
                     }
                     .buttonStyle(PressScaleStyle())
-                    .help(tab.title)
+                    .help(page.title)
                 }
             }
             .padding(.leading, 30)
             Spacer(minLength: layout.notch.width + 16)
+            if let weather = env.weather { WeatherAlertPill(weather: weather, open: openWeather).padding(.trailing, 6) }
             LockButton(lock: lock, display: display)
             Button(action: openSettings) {
                 Image(systemName: "gearshape.fill").font(.system(size: 11))
@@ -77,21 +84,23 @@ struct ExpandedContainer: View {
     private var band: some View {
         HStack(spacing: 0) {
             HStack(spacing: 6) {
-                Image(systemName: model.currentTab.symbol).font(.system(size: 10, weight: .semibold))
-                Text(model.currentTab.title.uppercased()).font(.notch(9, .bold)).tracking(0.8)
+                Image(systemName: model.card?.symbol ?? model.currentPage?.symbol ?? "square").font(.system(size: 10, weight: .semibold))
+                Text((model.card?.title ?? model.currentPage?.title ?? "").uppercased()).font(.notch(9, .bold)).tracking(0.8).lineLimit(1)
             }
             .foregroundStyle(.white.opacity(0.45))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, 30)
             Color.clear.frame(width: layout.notch.width + 16)
             HStack(spacing: 6) {
+                if let weather = env.weather { WeatherAlertPill(weather: weather, open: openWeather) }
                 if lock.isLocked(display) {
                     Image(systemName: "lock.fill").font(.system(size: 9, weight: .bold))
                         .foregroundStyle(.white.opacity(0.55))
                         .transition(.opacity.combined(with: .scale))
                 }
-                TimelineView(.periodic(from: .now, by: 15)) { ctx in
-                    Text(ctx.date, format: .dateTime.hour().minute()).font(.notchDigits(10.5, .semibold))
+                if env.headerBattery { HeaderBattery() }
+                TimelineView(.everyMinute) { ctx in
+                    Text(ctx.date, format: .dateTime.hour().minute()).font(.notchDigits(10.5, .semibold)).fixedSize()
                         .foregroundStyle(.white.opacity(0.55))
                 }
             }

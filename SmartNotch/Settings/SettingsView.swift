@@ -12,14 +12,14 @@ extension ConfigStore {
 /// "turn lyrics on"), not by how the config file is laid out.
 enum SettingsPage: String, CaseIterable, Identifiable, Hashable {
     case layout, appearance, interaction, visibility
-    case music, widgets, activities, communication, agents
+    case music, widgets, activities, weather, communication, agents
     case general
 
     var id: String { rawValue }
 
     static let groups: [(title: String, pages: [SettingsPage])] = [
         ("Notch", [.layout, .appearance, .interaction, .visibility]),
-        ("Features", [.music, .widgets, .activities, .communication, .agents]),
+        ("Features", [.music, .widgets, .activities, .weather, .communication, .agents]),
         ("App", [.general]),
     ]
 
@@ -32,6 +32,7 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable {
         case .music: return "Music & Lyrics"
         case .widgets: return "Widgets"
         case .activities: return "Live Activities"
+        case .weather: return "Weather"
         case .communication: return "Messages & Mail"
         case .agents: return "AI Agents"
         case .general: return "General"
@@ -47,6 +48,7 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable {
         case .music: return "Lyrics, track announcements and the visualizer"
         case .widgets: return "Shelf, calendar, timer, mirror, market and rotating info"
         case .activities: return "Brief pop-ups when something on your Mac changes"
+        case .weather: return "Severe-weather alerts, rain soon and today's forecast"
         case .communication: return "Read and reply to iMessages and Gmail from the notch"
         case .agents: return "Follow AI coding agents from the notch"
         case .general: return "Startup, updates and your configuration file"
@@ -62,6 +64,7 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable {
         case .music: return "music.note"
         case .widgets: return "square.grid.2x2.fill"
         case .activities: return "bolt.fill"
+        case .weather: return "cloud.sun.fill"
         case .communication: return "bubble.left.and.text.bubble.right.fill"
         case .agents: return "sparkles"
         case .general: return "gearshape.fill"
@@ -77,6 +80,7 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable {
         case .music: return .pink
         case .widgets: return .orange
         case .activities: return .yellow
+        case .weather: return .cyan
         case .communication: return .green
         case .agents: return .mint
         case .general: return .gray
@@ -90,9 +94,12 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable {
         case .appearance: return "ambient mode always visible strip balance symmetric accent color album art size tab buttons dock inline"
         case .interaction: return "hover expand peek collapse delay timing haptic tap lock button"
         case .visibility: return "displays monitors external pill fullscreen screen sharing hide playing recording"
-        case .music: return "lyrics lrclib strip pill track title song toast visualizer audio screen recording"
-        case .widgets: return "shelf files calendar event timer pomodoro mirror camera market stocks symbol quote rotating rotation"
-        case .activities: return "charger battery charging volume brightness bluetooth headphones focus do not disturb"
+        case .music:
+            let words = "lyrics lrclib strip pill track title song toast visualizer audio screen recording"
+            return words
+        case .widgets: return "shelf files calendar event meeting join zoom teams meet webex reminder timer pomodoro mirror camera market stocks symbol quote rotating rotation"
+        case .activities: return "charger battery charging low battery thermal throttling hot temperature memory pressure morning card welcome back greeting day start reminders recap wifi wi-fi network vpn volume brightness bluetooth headphones focus do not disturb"
+        case .weather: return "weather forecast temperature rain severe tornado thunderstorm flood warning watch advisory national weather service location city zip"
         case .communication: return "imessage messages sms text chat reply gmail email mail inbox google oauth notifications full disk access contacts"
         case .agents: return "claude code ai agent progress hooks alerts"
         case .general: return "launch login startup updates appcast configuration file reset defaults setup welcome stats polling interval"
@@ -153,13 +160,14 @@ struct SettingsView: View {
     @ViewBuilder
     private func detail(for page: SettingsPage) -> some View {
         switch page {
-        case .layout: LayoutSettingsView(store: store)
+        case .layout: LayoutSettingsView(store: store, openEditor: { context.enterEditMode() })
         case .appearance: AppearanceSettingsView(store: store)
         case .interaction: InteractionSettingsView(store: store)
         case .visibility: VisibilitySettingsView(store: store)
         case .music: MusicSettingsView(store: store)
         case .widgets: WidgetsSettingsView(store: store)
         case .activities: ActivitiesSettingsView(store: store)
+        case .weather: WeatherSettingsView(store: store, weather: context.weather)
         case .communication: CommunicationSettingsView(store: store, messages: context.messages, mail: context.mail)
         case .agents: AgentsSettingsView(store: store)
         case .general: GeneralSettingsView(store: store, showWelcome: { context.showWelcome() })
@@ -292,12 +300,13 @@ struct SlotTarget: View {
 
 struct LayoutSettingsView: View {
     @ObservedObject var store: ConfigStore
+    var openEditor: () -> Void = {}
     @StateObject private var preview = NotchPreviewModel(notch: CGSize(width: 208, height: 37))
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                NotchPreview(model: preview, scale: 0.9)
+                NotchPreview(model: preview)
                     .frame(maxWidth: .infinity)
 
                 step(1, "Start from a preset", "A ready-made arrangement. Changing anything below switches to Custom.") {
@@ -321,8 +330,8 @@ struct LayoutSettingsView: View {
                     }
                 }
 
-                step(3, "Order the expanded tabs", "What you see after clicking the notch. Drag to reorder.") {
-                    TabOrderEditor(store: store)
+                step(3, "Arrange the workspace", "What you see after clicking the notch: pages of widgets, side by side.") {
+                    WorkspaceSummary(store: store, openEditor: openEditor)
                 }
             }
             .padding(24)
@@ -344,37 +353,34 @@ struct LayoutSettingsView: View {
     }
 }
 
-struct TabOrderEditor: View {
+/// Summary of the workspace pages, with a way into the editor where they're arranged.
+struct WorkspaceSummary: View {
     @ObservedObject var store: ConfigStore
+    let openEditor: () -> Void
 
     var body: some View {
-        let tabs = store.config.slots.expandedTabs
-        let missing = ExpandedTab.allCases.filter { !tabs.contains($0) }
-        VStack(alignment: .leading, spacing: 6) {
-            List {
-                ForEach(tabs) { tab in
-                    HStack {
-                        Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary)
-                        Label(tab.title, systemImage: tab.symbol)
-                        Spacer()
-                        Button { store.edit { $0.slots.expandedTabs.removeAll { $0 == tab } } } label: { Image(systemName: "minus.circle") }
-                            .buttonStyle(.borderless).disabled(tabs.count <= 1).help("Remove this tab")
-                    }
+        let visible = Set(WidgetCatalog.visiblePages(store.config).map(\.id))
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(store.config.workspace.pages) { page in
+                HStack(spacing: 8) {
+                    Image(systemName: page.symbol).frame(width: 18)
+                    Text(page.title).fontWeight(.medium)
+                    Text(page.items.compactMap { WidgetCatalog.descriptor($0.widget)?.title }.joined(separator: ", "))
+                        .foregroundStyle(.secondary).lineLimit(1)
+                    Spacer()
+                    if !visible.contains(page.id) { Text("Hidden").font(.caption).foregroundStyle(.tertiary) }
                 }
-                .onMove { from, to in store.edit { $0.slots.expandedTabs.move(fromOffsets: from, toOffset: to) } }
+                .font(.callout)
             }
-            .frame(height: CGFloat(max(tabs.count, 1)) * 30 + 12)
-            .scrollDisabled(true)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             HStack {
-                Menu("Add Tab") {
-                    ForEach(missing) { t in Button { store.edit { $0.slots.expandedTabs.append(t) } } label: { Label(t.title, systemImage: t.symbol) } }
-                }
-                .disabled(missing.isEmpty).fixedSize()
+                Button("Customize Notch…", action: openEditor)
                 Spacer()
-                Footnote("Tabs for features that are off (see Features in the sidebar) stay hidden.")
+                Footnote("Tip: press and hold any widget in the open notch to customize it. Pages whose widgets are all off stay hidden.")
             }
+            .padding(.top, 4)
         }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.quaternary.opacity(0.5)))
     }
 }
 
@@ -528,7 +534,19 @@ struct WidgetsSettingsView: View {
                               symbol: "tray.full", isOn: store.binding(\.extras.shelf))
                 FeatureToggle(title: "Calendar", detail: "Your next event, in the notch.",
                               symbol: "calendar", permission: "Asks for Calendar access",
-                              isOn: store.binding(\.extras.calendar))
+                              isOn: store.binding(\.extras.calendar)) {
+                    Toggle("Peek before a meeting starts", isOn: store.binding(\.extras.meetingAlert))
+                    if store.config.extras.meetingAlert {
+                        Stepper(value: store.binding(\.extras.meetingLeadMinutes), in: 1...30) {
+                            HStack {
+                                Text("How long before")
+                                Spacer()
+                                Text("\(store.config.extras.meetingLeadMinutes) min").monospacedDigit().foregroundStyle(.secondary)
+                            }
+                        }
+                        Footnote("Skips all-day and declined events. A Zoom, Google Meet, Teams or Webex link gets a Join button.")
+                    }
+                }
                 FeatureToggle(title: "Timer and Pomodoro", detail: "Countdowns that live in the notch.",
                               symbol: "timer", isOn: store.binding(\.extras.timer))
                 FeatureToggle(title: "Mirror", detail: "A quick camera check before a call.",
@@ -588,6 +606,20 @@ struct ActivitiesSettingsView: View {
             Section {
                 FeatureToggle(title: "Charger connected", detail: "Battery level when you plug in.",
                               symbol: "battery.100.bolt", isOn: store.binding(\.extras.chargingActivity))
+                FeatureToggle(title: "Low battery", detail: "Once at each level as the battery runs down; plugging in resets them. The last level stays up until you point at the notch.",
+                              symbol: "battery.25", isOn: store.binding(\.extras.lowBatteryActivity)) {
+                    LowBatteryLevelsEditor(store: store)
+                }
+                FeatureToggle(title: "Battery next to the clock", detail: "The battery level in the expanded notch's header, with a bolt while charging. Hidden on Macs without a battery.",
+                              symbol: "battery.75", isOn: store.binding(\.extras.headerBattery))
+                FeatureToggle(title: "Mac is throttling", detail: "When your Mac gets hot enough that macOS slows it down.",
+                              symbol: "thermometer.high", isOn: store.binding(\.extras.thermalActivity))
+                FeatureToggle(title: "Memory pressure", detail: "When memory runs short, with the app using the most. At most once every 10 minutes.",
+                              symbol: "memorychip", isOn: store.binding(\.extras.memoryPressureActivity))
+                FeatureToggle(title: "Wi-Fi", detail: "When Wi-Fi drops or reconnects. Blips shorter than 5 seconds and reconnecting after sleep are ignored. Shows the network's name only where macOS allows it without Location access.",
+                              symbol: "wifi", isOn: store.binding(\.extras.wifiActivity))
+                FeatureToggle(title: "VPN", detail: "When a VPN connects or disconnects.",
+                              symbol: "lock.shield", isOn: store.binding(\.extras.vpnActivity))
                 FeatureToggle(title: "Volume", detail: "When you change the volume.",
                               symbol: "speaker.wave.2.fill", isOn: store.binding(\.extras.volumeActivity))
                 FeatureToggle(title: "Brightness", detail: "When you change the screen brightness.",
@@ -599,8 +631,172 @@ struct ActivitiesSettingsView: View {
                               symbol: "moon.fill", permission: "Asks for Focus access",
                               isOn: store.binding(\.extras.focusActivity))
             } footer: { Footnote("Each appears in the notch for a moment, then gets out of the way.") }
+
+            Section {
+                FeatureToggle(title: "Morning card",
+                              detail: "A quiet hello beside the camera on your first unlock of the day. Hover the notch or tap ⌘ to watch the sun wake up and see your day.",
+                              symbol: "sun.horizon.fill", isOn: store.binding(\.extras.morningCard)) {
+                    Stepper(value: store.binding(\.extras.dayStartHour), in: 0...11) {
+                        LabeledContent("Day starts at") { Text(Self.hourText(store.config.extras.dayStartHour)).monospacedDigit() }
+                    }
+                    Stepper(value: store.binding(\.extras.morningMinAwayHours), in: 1...12, step: 1) {
+                        LabeledContent("After being away at least") { Text("\(Int(store.config.extras.morningMinAwayHours)) h").monospacedDigit() }
+                    }
+                    Toggle("Not after noon", isOn: store.binding(\.extras.morningOffAfterNoon))
+                    Toggle("Reminders due today", isOn: store.binding(\.extras.morningReminders))
+                    if store.config.extras.morningReminders {
+                        Label("Asks for Reminders access", systemImage: "hand.raised.fill").font(.caption2).foregroundStyle(.secondary)
+                    }
+                    Footnote("Weather and calendar appear when those features are on. The recap only lists alerts SmartNotch itself showed; it never reads other apps' notifications.")
+                }
+                FeatureToggle(title: "Welcome back",
+                              detail: "The same hello when you come back during the day. Hover or tap ⌘ to see what you missed and what's next. Never instead of the morning card.",
+                              symbol: "hand.wave.fill", isOn: store.binding(\.extras.welcomeBack)) {
+                    Stepper(value: store.binding(\.extras.welcomeBackMinutes), in: 15...240, step: 15) {
+                        LabeledContent("After being away at least") { Text(ArrivalLogic.durationText(TimeInterval(store.config.extras.welcomeBackMinutes * 60))).monospacedDigit() }
+                    }
+                }
+            } header: { Text("Coming back to your Mac") }
         }
         .formStyle(.grouped)
+    }
+
+    static func hourText(_ h: Int) -> String {
+        var c = DateComponents(); c.hour = h; c.minute = 0
+        return (Calendar.current.date(from: c) ?? Date()).formatted(.dateTime.hour())
+    }
+}
+
+/// Three steppers for the low-battery levels, highest (amber) to lowest (red).
+struct LowBatteryLevelsEditor: View {
+    @ObservedObject var store: ConfigStore
+    private static let labels = [("First alert", "amber"), ("Second alert", "orange"), ("Last alert", "red, stays up")]
+
+    var body: some View {
+        let levels = store.config.extras.lowBatteryLevels
+        ForEach(0..<min(levels.count, Self.labels.count), id: \.self) { i in
+            Stepper(value: Binding(get: { (store.config.extras.lowBatteryLevels.indices.contains(i) ? store.config.extras.lowBatteryLevels[i] : 5) },
+                                   set: { v in store.edit { c in
+                                       if c.extras.lowBatteryLevels.indices.contains(i) { c.extras.lowBatteryLevels[i] = v }
+                                   } }),
+                    in: 1...60, step: 1) {
+                HStack {
+                    Text(Self.labels[i].0)
+                    Text(Self.labels[i].1).font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Text("\(levels[i])%").monospacedDigit().foregroundStyle(.secondary)
+                }
+            }
+        }
+        if LowBatteryTracker.normalize(levels) != levels {
+            Footnote("Levels are used highest first; equal levels count once.")
+        }
+    }
+}
+
+// MARK: Weather
+
+struct WeatherSettingsView: View {
+    @ObservedObject var store: ConfigStore
+    @ObservedObject var weather: WeatherService
+    @State private var placeText = ""
+    @State private var lookingUp = false
+    @State private var lookupFailed = false
+
+    private var e: DisplayConfig.Extras { store.config.extras }
+
+    var body: some View {
+        Form {
+            Section {
+                FeatureToggle(title: "Weather",
+                              detail: "Today's conditions for the morning card, plus the alerts below.",
+                              symbol: "cloud.sun.fill",
+                              permission: e.weatherLocationMode == .automatic
+                                ? "Asks once for your location. It's rounded to about 1 km before it's sent to Open-Meteo and the National Weather Service"
+                                : "Your place is looked up once with Apple, then rounded to about 1 km before it's sent to the weather services",
+                              isOn: store.binding(\.extras.weather))
+            }
+
+            if e.weather {
+                Section("Location") {
+                    Picker("Weather for", selection: store.binding(\.extras.weatherLocationMode)) {
+                        ForEach(WeatherLocationMode.allCases) { Text($0.title).tag($0) }
+                    }
+                    if e.weatherLocationMode == .place {
+                        HStack {
+                            TextField("City or ZIP code", text: $placeText, prompt: Text("e.g. Denver, CO or 80202"))
+                                .onSubmit(lookUp)
+                            Button(lookingUp ? "Looking up…" : "Look Up", action: lookUp)
+                                .disabled(lookingUp || placeText.trimmingCharacters(in: .whitespaces).isEmpty)
+                        }
+                        if let p = e.weatherPlace {
+                            Label("Using \(p.name)", systemImage: "mappin.circle.fill").foregroundStyle(.secondary)
+                        }
+                        if lookupFailed { Label("Couldn't find that place", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
+                    } else {
+                        switch weather.status {
+                        case .locationDenied:
+                            HStack {
+                                Label("Location access is off", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                                Spacer()
+                                Button("Open Privacy Settings") {
+                                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")!)
+                                }
+                            }
+                            Footnote("Allow SmartNotch under Location Services, or type a city instead.")
+                        case .locating: Label("Finding your location…", systemImage: "location").foregroundStyle(.secondary)
+                        case .ready: Label("Using this Mac's location", systemImage: "location.fill").foregroundStyle(.secondary)
+                        default: EmptyView()
+                        }
+                    }
+                }
+
+                Section {
+                    FeatureToggle(title: "Severe weather alerts",
+                                  detail: "Tornado warnings and anything rated Extreme stay up in red until you point at the notch; other warnings (severe thunderstorm, flash flood…) peek in amber. Tornado and thunderstorm watches show calmly beside the notch, without a sound. Checks every 3 minutes, and up to every 30 seconds while a watch or warning is in effect.",
+                                  symbol: "exclamationmark.triangle.fill",
+                                  isOn: store.binding(\.extras.severeWeatherAlerts)) {
+                        Toggle("Open the notch for warnings, with a glow", isOn: store.binding(\.extras.severeWeatherTakeover))
+                            .help("Tornado warnings and extreme alerts stay open with a pulsing red glow until you've seen them; other warnings open for a few seconds with an amber glow.")
+                        Toggle("Play a sound for tornado warnings and extreme alerts", isOn: store.binding(\.extras.severeWeatherSound))
+                        Toggle("Also list advisories and other watches (in the expanded notch only, no pop-up)", isOn: store.binding(\.extras.weatherAdvisories))
+                        if let c = weather.coordinate, SevereWeatherSources.source(for: c) == nil {
+                            Label("Not available for this location yet: alerts come from the US National Weather Service.",
+                                  systemImage: "info.circle").foregroundStyle(.secondary)
+                        }
+                    }
+                } footer: {
+                    Footnote("A convenience, not a warning system. SmartNotch can be late, miss alerts or stop working, and it does not replace Wireless Emergency Alerts, NOAA Weather Radio, local sirens or official sources. United States only for now (National Weather Service). Storm cards show NOAA radar over Apple Maps, which are asked for the area around you while a card is open.")
+                }
+
+                Section {
+                    FeatureToggle(title: "Rain soon",
+                                  detail: "\"Rain starting in ~15 min\" when rain is about to begin after a dry spell; at most once per spell. Checks Open-Meteo's 15-minute forecast every 15 minutes.",
+                                  symbol: "cloud.rain.fill", isOn: store.binding(\.extras.rainSoonAlert))
+                }
+
+                if let r = weather.report {
+                    Section("Now") {
+                        Label("\(WeatherText.temperature(r.temperature, r.unit)) · \(r.condition.text)" +
+                              (r.high.map { " · high \(WeatherText.temperature($0, r.unit))" } ?? ""),
+                              systemImage: r.condition.symbol)
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { placeText = e.weatherPlace?.query ?? "" }
+    }
+
+    private func lookUp() {
+        let text = placeText.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return }
+        lookingUp = true; lookupFailed = false
+        Task {
+            let place = await weather.location.geocode(text)
+            lookingUp = false
+            if let place { store.edit { $0.extras.weatherPlace = place } } else { lookupFailed = true }
+        }
     }
 }
 

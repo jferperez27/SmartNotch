@@ -16,7 +16,9 @@ final class DisplayConfigTests: XCTestCase {
     func testFullyCustomisedConfigRoundTrips() throws {
         var c = DisplayConfig()
         c.preset = .custom
-        c.slots = .init(left: .temps, right: .clock, peek: .memory, tabs: [.stats, .shelf, .nowPlaying])
+        c.slots = .init(left: .temps, right: .clock, peek: .memory)
+        c.workspace = Workspace(pages: Workspace.legacyPages(["stats", "shelf", "nowPlaying"]))
+        c.workspace.add(.cpu, size: .small, to: c.workspace.addPage(title: "Mine", symbol: "star.fill"))
         c.rules = .init(wingsOnlyWhilePlaying: false, hideInFullscreen: true, hideDuringScreenSharing: true)
         c.behavior.hover = HoverTiming(peekDwell: 0.2, expandDwell: 0.6, collapseDelay: 1, hoverExpands: false, peekEnabled: true)
         c.behavior.statsInterval = 5; c.behavior.accent = .white; c.behavior.haptics = false
@@ -87,7 +89,8 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertEqual(c.version, DisplayConfig.currentVersion)
         XCTAssertEqual(c.slots.leftWing, .cpu)
         XCTAssertEqual(c.slots.rightWing, .network)
-        XCTAssertEqual(c.slots.expandedTabs, [.stats, .agents, .messages, .mail, .nowPlaying], "v0 → v2 adds Agents after Stats; v3 adds Messages and Gmail after it")
+        XCTAssertEqual(c.workspace.pages.map(\.id), ["stats", "agents", "messages", "mail", "nowPlaying"],
+                       "v0 → v2 adds Agents after Stats; v3 adds Messages and Gmail; v4 turns each tab into a page")
         XCTAssertFalse(c.rules.wingsOnlyWhilePlaying)
         XCTAssertEqual(c.preset, .custom)
     }
@@ -286,30 +289,30 @@ final class LiveConfigTests: XCTestCase {
         let (ctx, media, _) = makeContext()
         var c = DisplayConfig().applying(preset: .monitor)
         c.slots.peek = .clock
-        c.slots.expandedTabs = [.stats]
+        c.workspace = Workspace(pages: Workspace.legacyPages(["stats"]))
         ctx.applyConfig(c)
-        XCTAssertFalse(media.isStarted, "no widget or tab uses media")
-        c.slots.expandedTabs = [.stats, .nowPlaying]
+        XCTAssertFalse(media.isStarted, "no widget or page uses media")
+        c.workspace.add(.nowPlaying, size: .medium, to: c.workspace.addPage())
         ctx.applyConfig(c)
-        XCTAssertTrue(media.isStarted)
+        XCTAssertTrue(media.isStarted, "a Now Playing tile on any page needs media")
     }
 
     func testStatsIntervalAndTabsFollowConfig() {
         let (ctx, _, stats) = makeContext()
         var c = DisplayConfig()
         c.behavior.statsInterval = 5
-        c.slots.expandedTabs = [.stats, .shelf, .nowPlaying]
+        c.workspace = Workspace(pages: Workspace.legacyPages(["stats", "shelf", "nowPlaying"]))
         c.extras.shelf = false
         ctx.applyConfig(c)
         XCTAssertEqual(stats.interval, 5)
-        XCTAssertEqual(ctx.expanded.tabs, [.stats, .nowPlaying], "tabs of disabled features are hidden")
+        XCTAssertEqual(ctx.expanded.pages.map(\.id), ["stats", "nowPlaying"], "pages of disabled features are hidden")
     }
 
     func testVisibleTabsNeverEmpty() {
         var c = DisplayConfig()
-        c.slots.expandedTabs = [.shelf]
+        c.workspace = Workspace(pages: Workspace.legacyPages(["shelf"]))
         c.extras.shelf = false
-        XCTAssertEqual(AppContext.visibleTabs(c), [.nowPlaying])
+        XCTAssertEqual(WidgetCatalog.visiblePages(c).flatMap(\.items).map(\.widget), [.nowPlaying])
     }
 
     func testPeekNoneSkipsPeekState() {

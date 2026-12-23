@@ -41,27 +41,10 @@ struct CalendarTabView: View {
         switch calendar.access {
         case .denied:
             message("Calendar access is off", "Allow it in System Settings → Privacy & Security → Calendars")
-        case .unknown where calendar.events.isEmpty:
+        case .unknown where calendar.week.isEmpty:
             message("Waiting for calendar access…", nil)
         default:
-            let upcoming = calendar.events.filter { $0.end > Date() && !$0.isAllDay }.prefix(3)
-            if upcoming.isEmpty {
-                message("Nothing coming up", "No events in the next 36 hours")
-            } else {
-                VStack(spacing: 6) {
-                    ForEach(Array(upcoming)) { e in
-                        HStack(spacing: 10) {
-                            Text(e.start, format: .dateTime.hour().minute()).font(.notchDigits(11, .semibold))
-                                .frame(width: 54, alignment: .leading).foregroundStyle(.white.opacity(0.65))
-                            Text(e.title).font(.notch(12, .medium)).lineLimit(1)
-                            Spacer(minLength: 4)
-                            if let url = e.joinURL { JoinButton(url: url) }
-                        }
-                        .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.06)))
-                    }
-                }
-            }
+            CalendarWeekView(events: calendar.week)
         }
     }
 

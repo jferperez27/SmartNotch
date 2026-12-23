@@ -106,7 +106,7 @@ struct WelcomeView: View {
     private var look: some View {
         VStack(alignment: .leading, spacing: 16) {
             header("Pick a look", "You can change any of this later in Settings.")
-            NotchPreview(model: preview, scale: 0.86)
+            NotchPreview(model: preview)
                 .frame(maxWidth: .infinity)
             HStack(spacing: 10) {
                 ForEach([DisplayConfig.Preset.ambient, .monitor, .minimal]) { p in

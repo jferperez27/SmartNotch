@@ -9,6 +9,12 @@ final class StatsService: ObservableObject {
     // properties would invalidate every observing view twice per update.
     private(set) var snapshot = StatsSnapshot()
     private(set) var history: StatsHistory = [:]
+    private(set) var trends: StatsTrends = [:]
+    /// Quits apps for the Stats page's verdict. Mock providers name made-up apps, so theirs does nothing.
+    private(set) var quitter: AppQuitter
+
+    /// The metric the Stats page opens on next, set by clicking its tile.
+    var openOn: StatsItem?
 
     private(set) var provider: StatsProvider
     private var cancellable: AnyCancellable?
@@ -17,6 +23,7 @@ final class StatsService: ObservableObject {
 
     init(provider: StatsProvider) {
         self.provider = provider
+        quitter = provider is MockStatsProvider ? .mock : .system
         subscribe()
     }
 
@@ -54,7 +61,8 @@ final class StatsService: ObservableObject {
         provider = newProvider
         provider.interval = interval
         objectWillChange.send()
-        snapshot = provider.snapshot; history = provider.history
+        quitter = newProvider is MockStatsProvider ? .mock : .system
+        snapshot = provider.snapshot; history = provider.history; trends = provider.trends
         subscribe()
         pushDemand()
     }
@@ -69,6 +77,7 @@ final class StatsService: ObservableObject {
             objectWillChange.send()
             snapshot = provider.snapshot
             history = provider.history
+            trends = provider.trends
         }
     }
 }

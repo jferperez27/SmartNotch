@@ -45,8 +45,17 @@ DEST_DIR=/Applications
 pkill -x SmartNotch 2>/dev/null || true
 rm -rf "$DEST_DIR/SmartNotch.app"
 cp -R "$BUILT" "$DEST_DIR/"
-codesign --force --deep -s - "$DEST_DIR/SmartNotch.app" >/dev/null 2>&1 || true
-ok "Installed $DEST_DIR/SmartNotch.app"
+# A fixed local identity (scripts/make-signing-cert.sh) keeps the signature stable across
+# rebuilds, so macOS remembers privacy grants; without one, fall back to ad-hoc signing.
+SIGN_ID="SmartNotch Local Signing"
+if security find-certificate -c "$SIGN_ID" >/dev/null 2>&1 &&
+   codesign --force --deep -s "$SIGN_ID" "$DEST_DIR/SmartNotch.app" >/dev/null 2>&1; then
+  ok "Installed $DEST_DIR/SmartNotch.app (signed with \"$SIGN_ID\")"
+else
+  codesign --force --deep -s - "$DEST_DIR/SmartNotch.app" >/dev/null 2>&1 || true
+  ok "Installed $DEST_DIR/SmartNotch.app"
+  print "  Tip: run scripts/make-signing-cert.sh once so macOS stops re-asking for permissions after each rebuild."
+fi
 
 # 4. Command-line launcher
 mkdir -p "$BIN_DIR"

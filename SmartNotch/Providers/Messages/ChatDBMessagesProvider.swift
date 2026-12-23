@@ -16,6 +16,8 @@ final class ChatDBMessagesProvider: MessagesProvider {
     private let contacts = ContactResolver()
     private var poll: Timer?
     private var lastStamp: [Date?] = []
+    private var lastTry = Date.distantPast
+    static let retryInterval: TimeInterval = 10
     private var reading = false
     private var pending = false
 
@@ -48,8 +50,11 @@ final class ChatDBMessagesProvider: MessagesProvider {
         let stamps = [base, base + "-wal"].map {
             (try? FileManager.default.attributesOfItem(atPath: $0))?[.modificationDate] as? Date
         }
-        if stamps != lastStamp || access != .granted {
+        // Without access there's nothing to see changing, so just try again now and then.
+        let retry = access != .granted && Date().timeIntervalSince(lastTry) >= Self.retryInterval
+        if stamps != lastStamp || retry {
             lastStamp = stamps
+            lastTry = Date()
             refresh()
         }
     }

@@ -6,7 +6,7 @@ struct NotchLayout: Equatable {
     var notch: CGSize
     var leftWing: CGFloat = 0
     var rightWing: CGFloat = 0
-    var expandedSize = CGSize(width: 560, height: 180)
+    var expandedSize = CGSize(width: 740, height: 196)
     var peekHeightBelowNotch: CGFloat = 34
     var peekMinWidth: CGFloat = 340
     /// Height of the floating tab dock shown under the expanded notch (0 = tabs stay inline).

@@ -12,13 +12,21 @@ struct LyricsStrip: View {
 
     var body: some View {
         if let np = media.nowPlaying, case .loaded(let l) = lyrics.state, l.isSynced {
-            // Four ticks a second, and only while the strip is on screen.
-            TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
-                let i = l.lineIndex(at: np.elapsed(at: ctx.date))
-                LyricsStripLine(id: i ?? -1, text: i.map { l.synced[$0].text } ?? "", accent: media.accent,
-                                style: style, height: height, maxWidth: maxWidth)
+            // Redraws exactly when the line changes, so none shows late.
+            TimelineView(.explicit(l.lineChanges(for: np, from: .now))) { ctx in
+                let i = l.lineIndex(for: np, at: ctx.date)
+                let text = i.map { l.synced[$0].text } ?? ""
+                songLine(i, text)
             }
+            // Out of the way while the pointer is over it: clicks go to whatever is underneath, so
+            // that has to be visible.
+            .opacity(lyrics.stripHovered ? 0.08 : 1)
+            .animation(.easeOut(duration: lyrics.stripHovered ? 0.12 : 0.25), value: lyrics.stripHovered)
         }
+    }
+
+    private func songLine(_ index: Int?, _ text: String) -> some View {
+        LyricsStripLine(id: index ?? -1, text: text, accent: media.accent, style: style, height: height, maxWidth: maxWidth)
     }
 }
 

@@ -4,23 +4,37 @@ import SwiftUI
 /// notch keeps feeding you different information while you work.
 struct RotatingWing: View {
     let env: WidgetEnvironment
+    var side: WingSide = .right
+    /// Shifts the cycle (the right wing, when both wings rotate; see `WingPlanner.rotationOffset`).
+    var offset = 0
+    /// Dots at the outer edge saying which item is up.
+    var showsPips = false
 
     var body: some View {
         let items = env.rotationItems.isEmpty ? [.clock] : env.rotationItems
         let interval = max(2, env.rotationInterval)
         TimelineView(.periodic(from: .now, by: interval)) { ctx in
-            let idx = Int(ctx.date.timeIntervalSinceReferenceDate / interval) % items.count
+            let idx = (Int(ctx.date.timeIntervalSinceReferenceDate / interval) + offset) % items.count
             // The container (not the item) carries the animation so insertion and removal run as one
             // crossfade: the old item drifts up and blurs out while the new one rises in.
-            ZStack(alignment: .trailing) {
-                RotatingItem(kind: items[idx], env: env)
+            ZStack(alignment: alignment) {
+                RotatingItem(kind: items[idx], env: env, side: side)
                     .id(idx)
                     .transition(.rotatingSwap)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-            .animation(.spring(response: 0.55, dampingFraction: 0.86), value: idx)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+            // A fixed, short curve: a spring keeps the whole notch re-rendering at the display's
+            // full rate for about a second until it settles, every few seconds, all day.
+            .animation(.easeOut(duration: 0.35), value: idx)
+            .overlay(alignment: alignment) {
+                if showsPips, (2...5).contains(items.count) {
+                    RotationPips(count: items.count, index: idx).offset(x: (side == .left ? -1 : 1) * (WingsContainer.edgeInset / 2 + 1))
+                }
+            }
         }
     }
+
+    private var alignment: Alignment { side == .left ? .leading : .trailing }
 }
 
 private struct SwapModifier: ViewModifier {
@@ -42,42 +56,27 @@ extension AnyTransition {
 private struct RotatingItem: View {
     let kind: WidgetKind
     let env: WidgetEnvironment
+    let side: WingSide
 
     var body: some View {
         switch kind {
-        case .nowPlayingArt, .nowPlayingTitle, .visualizer:
-            RotatingNowPlaying(media: env.media)
-        case .cpu, .gpu, .memory, .network, .battery, .temps:
-            StatWing(kind: kind, stats: env.stats)
-        case .nextEvent:
-            RotatingEvent(calendar: env.calendar)
-        case .clock:
-            ClockWing()
-        case .timer:
-            TimerWing(timer: env.timer)
-        case .market:
-            MarketWing(market: env.market)
-        case .agents:
-            AgentWing(store: env.agents)
-        case .rotating, .none:
-            EmptyView()
+        case .nowPlayingArt, .nowPlayingTitle, .visualizer: RotatingNowPlaying(media: env.media, side: side)
+        case .nextEvent: RotatingEvent(calendar: env.calendar, side: side)
+        case .rotating, .none: EmptyView()
+        default: WingWidgetView(kind: kind, env: env, side: side)
         }
     }
 }
 
 private struct RotatingNowPlaying: View {
     @ObservedObject var media: MediaService
+    let side: WingSide
     var body: some View {
-        HStack(spacing: 7) {
-            if let np = media.nowPlaying {
-                ArtworkView(image: media.artwork, size: 18, cornerRadius: 5, isPlaying: np.isPlaying, accent: media.accent)
-                VStack(alignment: .leading, spacing: -1) {
-                    MarqueeText(text: np.title, font: .notch(10.5, .semibold), height: 13).frame(width: 92)
-                    Text(np.artist).font(.notch(8.5)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
-                }
-            } else {
-                Image(systemName: "music.note").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
-                Text("Not playing").font(.notch(10)).foregroundStyle(.white.opacity(0.45))
+        if media.nowPlaying != nil {
+            ArtWing(media: media, side: side)
+        } else {
+            InstrumentRow(side: side, value: "", label: "Not playing") {
+                Image(systemName: "music.note").font(.system(size: 13, weight: .semibold)).foregroundStyle(TileInk.quiet)
             }
         }
     }
@@ -85,20 +84,13 @@ private struct RotatingNowPlaying: View {
 
 private struct RotatingEvent: View {
     @ObservedObject var calendar: CalendarService
+    let side: WingSide
     var body: some View {
-        if let e = calendar.events.first(where: { $0.end > Date() && !$0.isAllDay }) {
-            HStack(spacing: 6) {
-                Image(systemName: "calendar").font(.system(size: 10)).foregroundStyle(.white.opacity(0.6))
-                VStack(alignment: .leading, spacing: -1) {
-                    Text(e.title).font(.notch(10.5, .semibold)).lineLimit(1).frame(maxWidth: 90, alignment: .leading)
-                    Text(e.start, format: .dateTime.hour().minute()).font(.notchDigits(8.5)).foregroundStyle(.white.opacity(0.55))
-                }
-            }
+        let now = Date()
+        if let e = calendar.events.first(where: { $0.end > now && !$0.isAllDay }) {
+            EventRow(event: e, now: now, side: side)
         } else {
-            HStack(spacing: 6) {
-                Image(systemName: "calendar").font(.system(size: 10)).foregroundStyle(.white.opacity(0.5))
-                Text("No events").font(.notch(10)).foregroundStyle(.white.opacity(0.45))
-            }
+            InstrumentRow(side: side, value: "", label: "No events") { ApproachStrip(minutes: nil).frame(width: 28, height: 20) }
         }
     }
 }

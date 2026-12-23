@@ -36,7 +36,7 @@ final class AdapterParserTests: XCTestCase {
     func testParsesFullPayload() throws {
         let art = Data([1, 2, 3]).base64EncodedString()
         let json = #"{"title":"Paper Lanterns","artist":"The Quiet Hours","album":"Night Train","duration":238.6,"elapsed":2.5,"rate":1,"playing":1,"timestamp":1790862767.3,"pid":123,"artwork":"\#(art)"}"#
-        guard case .nowPlaying(let np, let pid)? = AdapterParser.parse(line: Data(json.utf8)) else { return XCTFail("not parsed") }
+        guard case .nowPlaying(let np, let pid, _)? = AdapterParser.parse(line: Data(json.utf8)) else { return XCTFail("not parsed") }
         XCTAssertEqual(np.title, "Paper Lanterns")
         XCTAssertEqual(np.artist, "The Quiet Hours")
         XCTAssertEqual(np.duration, 238.6, accuracy: 0.001)
@@ -48,10 +48,19 @@ final class AdapterParserTests: XCTestCase {
 
     func testNullFieldsAreTolerated() {
         let json = #"{"title":"X","artist":null,"album":null,"duration":null,"elapsed":null,"rate":0,"playing":0,"timestamp":null,"artwork":null}"#
-        guard case .nowPlaying(let np, _)? = AdapterParser.parse(line: Data(json.utf8)) else { return XCTFail() }
+        guard case .nowPlaying(let np, _, _)? = AdapterParser.parse(line: Data(json.utf8)) else { return XCTFail() }
         XCTAssertEqual(np.state, .paused)
         XCTAssertEqual(np.artist, "")
         XCTAssertNil(np.artworkData)
+    }
+
+    func testUnchangedArtworkIsFlaggedNotResent() {
+        let json = #"{"title":"X","playing":1,"artwork":null,"artworkSame":true}"#
+        guard case .nowPlaying(let np, _, let same)? = AdapterParser.parse(line: Data(json.utf8)) else { return XCTFail() }
+        XCTAssertTrue(same)
+        XCTAssertNil(np.artworkData, "the provider fills in the artwork it already has")
+        guard case .nowPlaying(_, _, let old)? = AdapterParser.parse(line: Data(#"{"title":"X"}"#.utf8)) else { return XCTFail() }
+        XCTAssertFalse(old, "older helpers don't send the flag")
     }
 
     func testEmptyErrorAndGarbage() {

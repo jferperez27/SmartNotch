@@ -9,6 +9,9 @@ final class AgentStore: ObservableObject {
     /// Anything worth showing right now.
     @Published private(set) var isActive = false
 
+    /// The agent clicked in the Agents page's list (nil: the page picks). Forgotten when it closes.
+    @Published var picked: String?
+
     /// An agent just started waiting for you, finished, or failed.
     var onTransition: ((AgentStatus) -> Void)?
 

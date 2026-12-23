@@ -21,6 +21,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     private func rebuild(_ menu: NSMenu) {
         menu.removeAllItems()
+        menu.addItem(action("Customize Notch…", #selector(openEditor)))
         menu.addItem(action("Settings…", #selector(openSettings), key: ","))
         menu.addItem(action("Welcome & Setup…", #selector(openWelcome)))
         menu.addItem(.separator())
@@ -41,6 +42,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     @objc private func openSettings() { context.showSettings() }
+    @objc private func openEditor() { context.enterEditMode() }
     @objc private func openWelcome() { context.showWelcome() }
     @objc private func checkUpdates() { context.updates.checkInBackground() }
     @objc private func downloadUpdate() { context.updates.openDownload() }

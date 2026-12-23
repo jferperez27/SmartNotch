@@ -16,12 +16,20 @@ final class AudioSampleProcessor: @unchecked Sendable {
         self.bandCount = max(1, bandCount)
     }
 
+    /// The bars redraw at 30 fps at most, so frames arriving faster are analysed (keeping the
+    /// smoothing continuous) but not published: fewer main-thread hops and view updates.
+    static let publishInterval: TimeInterval = 1.0 / 30
+    private var lastPublished: TimeInterval = 0
+
     func process(_ sampleBuffer: CMSampleBuffer) -> [Float]? {
-        guard let fft, let samples = SystemAudioLevelProvider.floatSamples(from: sampleBuffer) else { return nil }
-        let spectrum = fft.magnitudes(samples)
+        guard let fft else { return nil }
+        let spectrum = SystemAudioLevelProvider.withFloatSamples(from: sampleBuffer) { fft.magnitudes($0) } ?? []
         guard !spectrum.isEmpty else { return nil }
         let bands = AudioAnalyzer.groupBands(spectrum: spectrum, bandCount: bandCount)
         smoothed = AudioAnalyzer.smooth(previous: smoothed.count == bands.count ? smoothed : bands, target: bands)
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastPublished >= Self.publishInterval else { return nil }
+        lastPublished = now
         return smoothed
     }
 }
@@ -90,6 +98,23 @@ final class SystemAudioLevelProvider: NSObject, AudioLevelProviding, SCStreamOut
 
     nonisolated func stream(_ stream: SCStream, didStopWithError error: Error) {
         Task { @MainActor in self.stream = nil; self.onFailure?() }
+    }
+
+    /// Runs `body` on the buffer's mono Float32 PCM in place (no copy).
+    nonisolated static func withFloatSamples<T>(from sampleBuffer: CMSampleBuffer, _ body: (UnsafeBufferPointer<Float>) -> T) -> T? {
+        var blockBuffer: CMBlockBuffer?
+        var abl = AudioBufferList()
+        let status = CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(
+            sampleBuffer, bufferListSizeNeededOut: nil, bufferListOut: &abl,
+            bufferListSize: MemoryLayout<AudioBufferList>.size, blockBufferAllocator: nil,
+            blockBufferMemoryAllocator: nil, flags: 0, blockBufferOut: &blockBuffer)
+        guard status == noErr, let data = abl.mBuffers.mData else { return nil }
+        let count = Int(abl.mBuffers.mDataByteSize) / MemoryLayout<Float>.size
+        guard count > 0 else { return nil }
+        // `blockBuffer` keeps the memory alive until this returns.
+        return withExtendedLifetime(blockBuffer) {
+            body(UnsafeBufferPointer(start: data.bindMemory(to: Float.self, capacity: count), count: count))
+        }
     }
 
     /// Extracts mono Float32 PCM from an audio `CMSampleBuffer`.

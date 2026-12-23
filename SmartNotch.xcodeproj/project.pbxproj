@@ -289,11 +289,15 @@
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INFOPLIST_KEY_NSAudioCaptureUsageDescription = "SmartNotch can drive the visualizer from real audio levels (optional).";
 				INFOPLIST_KEY_NSFocusStatusUsageDescription = "SmartNotch can briefly show when a Focus turns on or off.";
+				INFOPLIST_KEY_NSLocationUsageDescription = "SmartNotch uses your approximate location for the weather and severe-weather alerts. It is rounded to about 1 km before it is sent to the weather services.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "SmartNotch can list the reminders due today on its morning card (only if you turn that on).";
+				INFOPLIST_KEY_NSRemindersUsageDescription = "SmartNotch can list the reminders due today on its morning card (only if you turn that on).";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "SmartNotch uses your approximate location for the weather and severe-weather alerts. It is rounded to about 1 km before it is sent to the weather services.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.smartnotch.SmartNotch;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -326,11 +330,15 @@
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INFOPLIST_KEY_NSAudioCaptureUsageDescription = "SmartNotch can drive the visualizer from real audio levels (optional).";
 				INFOPLIST_KEY_NSFocusStatusUsageDescription = "SmartNotch can briefly show when a Focus turns on or off.";
+				INFOPLIST_KEY_NSLocationUsageDescription = "SmartNotch uses your approximate location for the weather and severe-weather alerts. It is rounded to about 1 km before it is sent to the weather services.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "SmartNotch can list the reminders due today on its morning card (only if you turn that on).";
+				INFOPLIST_KEY_NSRemindersUsageDescription = "SmartNotch can list the reminders due today on its morning card (only if you turn that on).";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "SmartNotch uses your approximate location for the weather and severe-weather alerts. It is rounded to about 1 km before it is sent to the weather services.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.smartnotch.SmartNotch;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -346,7 +354,7 @@
 				CODE_SIGN_STYLE = Manual;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.smartnotch.SmartNotchTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -362,7 +370,7 @@
 				CODE_SIGN_STYLE = Manual;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.smartnotch.SmartNotchTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;

@@ -150,6 +150,21 @@ final class GmailParseTests: XCTestCase {
         XCTAssertTrue(again.contains("Subject: RE: x\r\n"), "no Re: Re:")
     }
 
+    func testReplyHeadersCannotBeInjectedByTheSender() {
+        // "Hi\r\nBcc: spy@evil.example", encoded so it survives as one header until decoded.
+        let subject = GmailParse.decodeWords("=?UTF-8?B?\(Data("Hi\r\nBcc: spy@evil.example".utf8).base64EncodedString())?=")
+        let item = MailItem(id: "m", threadID: "t", fromName: "Eve\r\nCc: a@evil.example", fromEmail: "eve@example.com", subject: subject,
+                            snippet: "", date: Date(), messageIDHeader: "<1@x>\r\nX-Evil: 1", references: nil)
+        let head = GmailParse.replyMessage(to: item, body: "ok").components(separatedBy: "\r\n\r\n")[0]
+        let names = head.components(separatedBy: "\r\n").map { $0.components(separatedBy: ":")[0] }
+        XCTAssertEqual(names, ["To", "Subject", "In-Reply-To", "References", "MIME-Version", "Content-Type", "Content-Transfer-Encoding"])
+    }
+
+    func testReplyQuotesNamesWithCommas() {
+        let item = MailItem(id: "m", threadID: "t", fromName: "Raman, Priya", fromEmail: "priya@example.com", subject: "x", snippet: "", date: Date())
+        XCTAssertTrue(GmailParse.replyMessage(to: item, body: "ok").hasPrefix("To: \"Raman, Priya\" <priya@example.com>\r\n"))
+    }
+
     func testLoopbackRequestParsing() {
         XCTAssertEqual(LoopbackReceiver.queryParameters(fromRequest: "GET /?code=4%2Fabc&state=xyz HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"),
                        ["code": "4/abc", "state": "xyz"])
@@ -220,15 +235,15 @@ final class MessagingConfigTests: XCTestCase {
     func testOffByDefaultAndTabsHiddenUntilOn() {
         var c = DisplayConfig()
         XCTAssertFalse(c.extras.messages); XCTAssertFalse(c.extras.mail)
-        XCTAssertFalse(AppContext.visibleTabs(c).contains(.messages))
+        XCTAssertFalse(visiblePageIDs(c).contains("messages"))
         c.extras.messages = true; c.extras.mail = true
-        XCTAssertTrue(AppContext.visibleTabs(c).contains(.messages))
-        XCTAssertTrue(AppContext.visibleTabs(c).contains(.mail))
+        XCTAssertTrue(visiblePageIDs(c).contains("messages"))
+        XCTAssertTrue(visiblePageIDs(c).contains("mail"))
     }
 
     func testTallTabsFitThePanel() {
-        let tall = AppContext.expandedHeight(for: .messages)
-        XCTAssertGreaterThan(tall, AppContext.expandedHeight(for: .stats))
+        let tall = PageHeight.tall.rawValue
+        XCTAssertGreaterThan(tall, PageHeight.regular.rawValue)
         XCTAssertLessThanOrEqual(tall + 8 + 38, NotchWindowController.panelSize.height, "body + dock fit the fixed panel")
     }
 }

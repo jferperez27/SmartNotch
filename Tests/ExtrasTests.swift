@@ -161,6 +161,18 @@ final class MeetingLinkTests: XCTestCase {
         XCTAssertNil(MeetingLinkExtractor.link(from: ["https://example.com/agenda", "see https://docs.google.com/document/d/1", ""]))
         XCTAssertNil(MeetingLinkExtractor.link(from: [nil, nil, nil]))
         XCTAssertNil(MeetingLinkExtractor.link(from: ["no links at all"]))
+        // Naming a meeting service somewhere in the link isn't the same as going there.
+        XCTAssertNil(MeetingLinkExtractor.link(from: ["https://evil.example/join?next=https://zoom.us/j/1"]))
+        XCTAssertNil(MeetingLinkExtractor.link(from: ["https://zoom.us.evil.example/j/1", "https://notzoom.us/j/1", "https://zoom.us@evil.example/j/1"]))
+    }
+
+    func testMeetingLinksWrappedByMailFiltersStillCount() {
+        let safe = "https://nam02.safelinks.protection.outlook.com/?url=https%3A%2F%2Fteams.microsoft.com%2Fl%2Fmeetup-join%2Fx&data=05"
+        XCTAssertNotNil(MeetingLinkExtractor.link(from: [safe]))
+        XCTAssertNotNil(MeetingLinkExtractor.link(from: ["https://www.google.com/url?q=https%3A%2F%2Facme.zoom.us%2Fj%2F1"]))
+        XCTAssertNil(MeetingLinkExtractor.link(from: ["https://nam02.safelinks.protection.outlook.com/?url=https%3A%2F%2Fevil.example%2Fzoom.us"]))
+        XCTAssertNotNil(MeetingLinkExtractor.link(from: ["https://app.slack.com/huddle/T1/C1"]))
+        XCTAssertNil(MeetingLinkExtractor.link(from: ["https://acme.slack.com/archives/C1"]))
     }
 
     func testFirstMatchingFieldWins() {
@@ -425,9 +437,9 @@ final class ExtrasPlannerTests: XCTestCase {
 
     func testDefaultTabsCoverEveryFeatureAndAreFilteredByToggles() {
         var c = DisplayConfig()
-        XCTAssertEqual(AppContext.visibleTabs(c), [.nowPlaying, .stats, .agents, .shelf, .timer], "calendar is off by default")
+        XCTAssertEqual(visiblePageIDs(c), ["home", "nowPlaying", "stats", "agents", "shelf", "timer"], "calendar is off by default")
         c.extras.shelf = false; c.extras.timer = false; c.extras.calendar = true
-        XCTAssertEqual(AppContext.visibleTabs(c), [.nowPlaying, .stats, .agents, .calendar])
+        XCTAssertEqual(visiblePageIDs(c), ["home", "nowPlaying", "stats", "agents", "calendar"])
     }
 }
 
@@ -474,7 +486,7 @@ final class ExtrasCostNothingWhenOffTests: XCTestCase {
         XCTAssertFalse(r.charging.isRunning); XCTAssertFalse(r.bt.isRunning); XCTAssertFalse(r.focus.isRunning)
         XCTAssertNil(r.ctx.shelf, "no shelf store, no disk access")
         XCTAssertFalse(FileManager.default.fileExists(atPath: dir.appendingPathComponent("shelf").path))
-        XCTAssertEqual(AppContext.visibleTabs(allOff()), [.nowPlaying, .stats])
+        XCTAssertEqual(visiblePageIDs(allOff()), ["home", "nowPlaying", "stats"])
     }
 
     func testEachExtraStartsWithItsToggleAndStopsWhenSwitchedOff() {

@@ -7,8 +7,13 @@ final class HoverTracker {
     var hotRect: () -> CGRect = { .zero }
     var onInsideChanged: ((Bool) -> Void)?
     var onClick: (() -> Void)?
+    /// A second area watched without counting as hovering the notch: the lyrics strip
+    /// under it, which fades while the pointer is there.
+    var secondaryRect: () -> CGRect = { .null }
+    var onSecondaryChanged: ((Bool) -> Void)?
 
     private(set) var isInside = false
+    private(set) var isInSecondary = false
     private var monitors: [Any] = []
     /// While the cursor is believed to be on the notch, re-check its position periodically: if a
     /// mouse-moved event is ever dropped, the notch still notices you left. Idle otherwise.
@@ -43,21 +48,30 @@ final class HoverTracker {
         monitors.forEach(NSEvent.removeMonitor)
         monitors.removeAll()
         if isInside { isInside = false; onInsideChanged?(false) }
+        if isInSecondary { isInSecondary = false; onSecondaryChanged?(false) }
     }
 
     /// Re-check after the hot rect changes (phase change, screen change).
     func evaluate() {
-        let inside = Self.contains(hotRect(), cursorLocation)
-        guard inside != isInside else { return }
-        isInside = inside
-        if inside {
+        let p = cursorLocation
+        let inside = Self.contains(hotRect(), p)
+        let strip = secondaryRect()
+        let second = !inside && !strip.isNull && !strip.isEmpty && Self.contains(strip, p)
+        let secondChanged = second != isInSecondary
+        isInSecondary = second
+        if inside != isInside {
+            isInside = inside
+            onInsideChanged?(inside)
+        }
+        if secondChanged { onSecondaryChanged?(second) }
+        let watching = isInside || isInSecondary
+        if watching, insideCheck == nil {
             insideCheck = Timer.scheduledTimer(withTimeInterval: Self.insideCheckInterval, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.evaluate() }
             }
-        } else {
+        } else if !watching {
             insideCheck?.invalidate(); insideCheck = nil
         }
-        onInsideChanged?(inside)
     }
 
     private func clicked() {

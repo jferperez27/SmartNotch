@@ -1,39 +1,34 @@
 import Foundation
 import Combine
-import IOKit.ps
 import CoreAudio
 import IOBluetooth
 import Intents
 
-/// Fires once when AC power is connected. Uses the power-source change notification, so it
-/// is entirely event-driven.
+/// Fires once when AC power is connected. Listens to the shared power-source notification, so
+/// it is entirely event-driven.
 @MainActor
 final class ChargingActivitySource: ActivityEventSource {
     private let subject = PassthroughSubject<TransientActivity, Never>()
-    private var runLoopSource: CFRunLoopSource?
+    private let power: PowerSourceProviding
+    private var token: Int?
     private var wasPluggedIn: Bool?
     var events: AnyPublisher<TransientActivity, Never> { subject.eraseToAnyPublisher() }
 
+    init(power: PowerSourceProviding? = nil) { self.power = power ?? SystemPowerSource.shared }
+
     func start() {
-        guard runLoopSource == nil else { return }
-        wasPluggedIn = BatterySampler.sample()?.isPluggedIn
-        let context = Unmanaged.passUnretained(self).toOpaque()
-        guard let src = IOPSNotificationCreateRunLoopSource({ ctx in
-            guard let ctx else { return }
-            let me = Unmanaged<ChargingActivitySource>.fromOpaque(ctx).takeUnretainedValue()
-            MainActor.assumeIsolated { me.powerChanged() }
-        }, context)?.takeRetainedValue() else { return }
-        runLoopSource = src
-        CFRunLoopAddSource(CFRunLoopGetMain(), src, .defaultMode)
+        guard token == nil else { return }
+        wasPluggedIn = power.current()?.isPluggedIn
+        token = power.addObserver { [weak self] in self?.powerChanged() }
     }
 
     func stop() {
-        if let src = runLoopSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), src, .defaultMode) }
-        runLoopSource = nil
+        if let token { power.removeObserver(token) }
+        token = nil
     }
 
     private func powerChanged() {
-        guard let b = BatterySampler.sample() else { return }
+        guard let b = power.current() else { return }
         defer { wasPluggedIn = b.isPluggedIn }
         if wasPluggedIn == false, b.isPluggedIn { subject.send(.charging(percent: Int(b.percent.rounded()))) }
     }
@@ -141,16 +136,26 @@ final class VolumeActivitySource: ActivityEventSource {
         started = true
         attachToDefaultDevice()
         // Re-attach when the default output device changes.
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &defaultDeviceAddress, queue) { [weak self] _, _ in
-            Task { @MainActor in self?.attachToDefaultDevice() }
-        }
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &defaultDeviceAddress, queue, deviceBlock)
         lastPercent = currentPercent() ?? -1
     }
 
+    /// Removes both listeners. CoreAudio matches listeners by block identity, so the same block
+    /// objects must be passed back; before this, every off/on toggle leaked a device listener.
     func stop() {
+        guard started else { return }
         started = false
+        AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &defaultDeviceAddress, queue, deviceBlock)
         if device != kAudioObjectUnknown {
             AudioObjectRemovePropertyListenerBlock(device, &volumeAddress, queue, volumeBlock)
+            device = AudioObjectID(kAudioObjectUnknown)
+        }
+    }
+
+    private lazy var deviceBlock: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+        Task { @MainActor in
+            guard let self, self.started else { return }
+            self.attachToDefaultDevice()
         }
     }
 
@@ -162,8 +167,8 @@ final class VolumeActivitySource: ActivityEventSource {
         var newDevice = AudioObjectID(kAudioObjectUnknown)
         var size = UInt32(MemoryLayout<AudioObjectID>.size)
         let status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &defaultDeviceAddress, 0, nil, &size, &newDevice)
-        guard status == noErr, newDevice != kAudioObjectUnknown else { return }
-        if device != kAudioObjectUnknown, device != newDevice {
+        guard status == noErr, newDevice != kAudioObjectUnknown, newDevice != device else { return }
+        if device != kAudioObjectUnknown {
             AudioObjectRemovePropertyListenerBlock(device, &volumeAddress, queue, volumeBlock)
         }
         device = newDevice
@@ -190,35 +195,84 @@ final class VolumeActivitySource: ActivityEventSource {
 /// Screen-brightness changes. Brightness has no public read API, so this uses the private
 /// `DisplayServices` framework, resolved at runtime with dlsym. If the symbol is missing or the
 /// Mac doesn't answer (some external displays), the source simply emits nothing — it degrades.
-/// Polls at ~4 Hz only while enabled; no polling otherwise.
+///
+/// It registers for DisplayServices' change notifications. Until the first notification proves
+/// they're delivered on this Mac it keeps a slow safety poll (every 2 s; 4 Hz if registration
+/// failed); once one arrives the poll stops for good, so the steady state has no timer at all
+/// (the old code woke the main thread 4×/s forever).
 @MainActor
 final class BrightnessActivitySource: ActivityEventSource {
     private typealias GetBrightnessFn = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
+    private typealias RegisterFn = @convention(c) (CGDirectDisplayID, UnsafeRawPointer?, CFNotificationCallback) -> Int32
+    private typealias UnregisterFn = @convention(c) (CGDirectDisplayID, UnsafeRawPointer?) -> Int32
     private let subject = PassthroughSubject<TransientActivity, Never>()
     var events: AnyPublisher<TransientActivity, Never> { subject.eraseToAnyPublisher() }
 
     private let getBrightness: GetBrightnessFn?
+    private let register: RegisterFn?
+    private let unregister: UnregisterFn?
     private var task: Task<Void, Never>?
     private var last: Int = -1
+    private var registeredDisplay: CGDirectDisplayID?
+    /// Set once a change notification has actually arrived; polling is unnecessary after that.
+    private(set) var notificationsProven = false
     var interval: TimeInterval = 0.25
+    private static weak var active: BrightnessActivitySource?
 
     init() {
         let handle = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_NOW)
         getBrightness = dlsym(handle, "DisplayServicesGetBrightness").map { unsafeBitCast($0, to: GetBrightnessFn.self) }
+        register = dlsym(handle, "DisplayServicesRegisterForBrightnessChangeNotifications").map { unsafeBitCast($0, to: RegisterFn.self) }
+        unregister = dlsym(handle, "DisplayServicesUnregisterForBrightnessChangeNotifications").map { unsafeBitCast($0, to: UnregisterFn.self) }
     }
 
     func start() {
-        guard task == nil, getBrightness != nil else { return }
+        guard task == nil, registeredDisplay == nil, getBrightness != nil else { return }
         last = currentPercent() ?? -1
+        if let register {
+            // The observer is just the display id (as Lunar does); the callback reaches us through a
+            // weak static, so a late notification can never touch a freed object.
+            let display = CGMainDisplayID()
+            Self.active = self
+            if register(display, UnsafeRawPointer(bitPattern: UInt(display)), { _, _, _, _, _ in
+                DispatchQueue.main.async { MainActor.assumeIsolated { BrightnessActivitySource.active?.notified() } }
+            }) == 0 {
+                registeredDisplay = display
+            }
+        }
+        if !notificationsProven { startPolling() }
+    }
+
+    /// Seconds between safety polls: slow while notifications are expected, fast without them.
+    var pollInterval: TimeInterval { registeredDisplay == nil ? interval : Self.safetyInterval }
+    static let safetyInterval: TimeInterval = 2
+
+    func stop() {
+        task?.cancel(); task = nil
+        if let d = registeredDisplay {
+            _ = unregister?(d, UnsafeRawPointer(bitPattern: UInt(d)))
+            registeredDisplay = nil
+        }
+        last = -1
+    }
+
+    private func startPolling() {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 self?.check()
-                try? await Task.sleep(nanoseconds: UInt64((self?.interval ?? 0.25) * 1e9))
+                try? await Task.sleep(nanoseconds: UInt64((self?.pollInterval ?? 0.25) * 1e9))
             }
         }
     }
 
-    func stop() { task?.cancel(); task = nil; last = -1 }
+    private func notified() {
+        guard registeredDisplay != nil else { return }   // arrived after stop()
+        if !notificationsProven {
+            notificationsProven = true
+            task?.cancel(); task = nil
+        }
+        check()
+    }
 
     private func currentPercent() -> Int? {
         guard let getBrightness else { return nil }

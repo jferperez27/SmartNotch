@@ -18,60 +18,66 @@ struct WidgetEnvironment {
     var albumArtScale: Double = 1.0
     var rotationItems: [WidgetKind] = [.nowPlayingTitle, .memory, .nextEvent]
     var rotationInterval: Double = 5
-    var openTab: (ExpandedTab) -> Void = { _ in }
+    /// Brings the first workspace page showing this widget forward.
+    var showWidget: (WidgetID) -> Void = { _ in }
+    /// Opens a tile's full-width page, if there is one (Stats on the given metric).
+    var openFull: (WidgetID, StatsItem?) -> Void = { _, _ in }
     /// nil while Messages / Gmail are switched off.
     var messages: MessagesService? = nil
     var mail: MailService? = nil
     /// A text field in the notch gained (true) or lost keyboard focus: holds the notch open.
     var setComposing: (Bool) -> Void = { _ in }
     var openSettingsPage: (SettingsPage) -> Void = { _ in }
+    /// nil while weather is switched off.
+    var weather: WeatherService? = nil
+    /// Battery next to the clock in the expanded header.
+    var headerBattery = false
+    /// Long-press on a tile: open edit mode.
+    var enterEditMode: () -> Void = {}
 }
 
-/// One metric pinned into a wing: value + sparkline, units always shown.
+/// One metric pinned into a wing: its picture and its value. CPU, GPU and memory say their name, as
+/// their pictures alone are easy to mix up.
 struct StatWing: View {
     let kind: WidgetKind
     @ObservedObject var stats: StatsService
+    var side: WingSide = .left
 
     var body: some View {
-        let s = stats.snapshot, h = stats.history
+        let s = stats.snapshot
         switch kind {
         case .cpu:
-            compact(s.cpu.map { StatFormat.percent($0.total) }, h[.cpu], max: 100, tone: s.cpu.map { StatTone.load($0.total) } ?? .white)
-        case .gpu:
-            compact(s.gpu.map { StatFormat.percent($0.utilization) }, h[.gpu], max: 100, tone: s.gpu.map { StatTone.load($0.utilization) } ?? .white)
-        case .memory:
-            compact(s.memory.map { StatFormat.percent($0.usedFraction * 100) }, h[.memory], max: 100, tone: s.memory.map { StatTone.memoryPressure($0.pressure) } ?? .white)
-        case .network:
-            VStack(alignment: .leading, spacing: 0) {
-                Text("↓ " + (s.network.map { Self.short($0.downBps) } ?? "—"))
-                Text("↑ " + (s.network.map { Self.short($0.upBps) } ?? "—")).foregroundStyle(.white.opacity(0.6))
+            let tone = s.cpu.map { StatTone.load($0.total) } ?? .white
+            InstrumentRow(side: side, value: s.cpu.map { StatFormat.percent($0.total) } ?? "—", tone: tone, label: "CPU") {
+                CorePillars(cores: WingLogic.pillars(s.cpu?.cores ?? []), tint: tone == .white ? TileInk.cpu : tone).frame(width: 26, height: 19)
             }
-            .font(.notchDigits(9.5, .semibold))
+        case .gpu:
+            let tone = s.gpu.map { StatTone.load($0.utilization) } ?? .white
+            InstrumentRow(side: side, value: s.gpu.map { StatFormat.percent($0.utilization) } ?? "—", tone: tone, label: "GPU") {
+                Gem(fraction: (s.gpu?.utilization ?? 0) / 100, tint: tone == .white ? nil : tone, triangles: Gem.coarse).frame(width: 21, height: 20)
+            }
+        case .memory:
+            let tone = s.memory.flatMap { $0.pressure == .normal ? nil : StatTone.memoryPressure($0.pressure) }
+            InstrumentRow(side: side, value: s.memory.map { StatFormat.percent($0.usedFraction * 100) } ?? "—", tone: tone ?? .white, label: "Mem") {
+                MemoryBlocks(blocks: s.memory.map { TileLogic.memoryBlocks($0) } ?? Array(repeating: .free, count: 16), tint: tone, gap: 1.2)
+                    .frame(width: 20, height: 20)
+            }
+        case .network:
+            InstrumentRow(side: side, value: s.network.map { Self.short($0.downBps) } ?? "—") {
+                TrafficRain(down: TileLogic.trafficLevel(s.network?.downBps ?? 0), up: TileLogic.trafficLevel(s.network?.upBps ?? 0)).frame(width: 24, height: 20)
+            }
         case .battery:
-            HStack(spacing: 4) {
-                Image(systemName: s.battery.map { $0.isCharging ? "bolt.fill" : "battery.75percent" } ?? "battery.0percent")
-                    .font(.system(size: 10)).foregroundStyle(s.battery.map(StatTone.battery) ?? .white)
-                Text(s.battery.map { StatFormat.percent($0.percent) } ?? "—").font(.notchDigits(11, .bold))
+            let tone = s.battery.map(StatTone.battery) ?? .white
+            InstrumentRow(side: side, value: s.battery.map { StatFormat.percent($0.percent) } ?? "—", tone: tone == StatTone.good ? .white : tone) {
+                ChargeGlyph(level: (s.battery?.percent ?? 0) / 100, tint: tone, charging: s.battery?.isCharging == true)
             }
         case .temps:
-            HStack(spacing: 3) {
-                Image(systemName: "thermometer.medium").font(.system(size: 10)).foregroundStyle(.white.opacity(0.6))
-                Text(s.sensors?.headline.map(StatFormat.temp) ?? "—").font(.notchDigits(11, .bold))
-                    .foregroundStyle(s.sensors?.headline.map(StatTone.temperature) ?? .white)
+            let t = s.sensors?.headline, tone = t.map(StatTone.temperature) ?? .white
+            InstrumentRow(side: side, value: t.map { "\(Int($0.rounded()))°" } ?? "—", tone: tone) {
+                HeatWaves(level: t.map { Ease.ramp($0, 30, 80) } ?? 0, tint: tone == .white ? nil : tone).frame(width: 21, height: 20)
             }
         default:
             EmptyView()
-        }
-    }
-
-    private func compact(_ value: String?, _ history: SampleHistory?, max: Double, tone: Color) -> some View {
-        HStack(spacing: 5) {
-            Sparkline(values: history?.values ?? [], color: tone == .white ? .white.opacity(0.8) : tone, maxValue: max, fill: false)
-                .frame(width: 24, height: 12)
-            VStack(alignment: .leading, spacing: -1) {
-                Text(value ?? "—").font(.notchDigits(11, .bold)).foregroundStyle(tone)
-                Text(kind.title.uppercased()).font(.notch(6.5, .bold)).tracking(0.5).foregroundStyle(.white.opacity(0.45))
-            }
         }
     }
 
@@ -87,10 +93,13 @@ struct StatWing: View {
 }
 
 struct ClockWing: View {
+    var side: WingSide = .left
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            Text(ctx.date, format: .dateTime.hour().minute())
-                .font(.notchDigits(12, .semibold))
+        TimelineView(.everyMinute) { ctx in
+            // The sky says whether it's AM or PM.
+            InstrumentRow(side: side, value: TileLogic.withoutPeriod(ctx.date.formatted(.dateTime.hour().minute()))) {
+                SkyPorthole(date: ctx.date).frame(width: 21, height: 21)
+            }
         }
     }
 }
@@ -99,19 +108,22 @@ struct ClockWing: View {
 struct WingWidgetView: View {
     let kind: WidgetKind
     let env: WidgetEnvironment
+    var side: WingSide = .left
+    /// Only for `.rotating`: where its cycle starts.
+    var rotationOffset = 0
 
     var body: some View {
         switch kind {
-        case .nowPlayingArt: ArtWing(media: env.media)
+        case .nowPlayingArt: ArtWing(media: env.media, side: side)
         case .visualizer: VisualizerWing(media: env.media, audio: env.audio)
-        case .nowPlayingTitle: TitleWing(media: env.media)
-        case .cpu, .gpu, .memory, .network, .battery, .temps: StatWing(kind: kind, stats: env.stats)
-        case .clock: ClockWing()
-        case .nextEvent: EventWing(calendar: env.calendar)
-        case .timer: TimerWing(timer: env.timer)
-        case .market: MarketWing(market: env.market)
-        case .rotating: RotatingWing(env: env)
-        case .agents: AgentWing(store: env.agents)
+        case .nowPlayingTitle: TitleWing(media: env.media, side: side)
+        case .cpu, .gpu, .memory, .network, .battery, .temps: StatWing(kind: kind, stats: env.stats, side: side)
+        case .clock: ClockWing(side: side)
+        case .nextEvent: EventWing(calendar: env.calendar, side: side)
+        case .timer: TimerWing(timer: env.timer, side: side)
+        case .market: MarketWing(market: env.market, side: side)
+        case .rotating: RotatingWing(env: env, side: side, offset: rotationOffset, showsPips: true)
+        case .agents: AgentWing(store: env.agents, side: side)
         case .none: EmptyView()
         }
     }
@@ -119,9 +131,10 @@ struct WingWidgetView: View {
 
 struct TitleWing: View {
     @ObservedObject var media: MediaService
+    var side: WingSide = .left
     var body: some View {
         if let np = media.nowPlaying {
-            MarqueeText(text: np.title, font: .notch(11, .semibold), height: 14).frame(width: 100)
+            TrackLines(track: np, side: side, dimmed: !np.isPlaying).padding(side == .left ? .trailing : .leading, TitleRoom.gap / 2)
         }
     }
 }

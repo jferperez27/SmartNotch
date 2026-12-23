@@ -25,7 +25,8 @@ final class MediaService: ObservableObject {
     private(set) var provider: MediaProvider
     private var cancellable: AnyCancellable?
     private var demanded = false
-    private var lastArtworkKey: Int?
+    /// Artwork bytes last decoded. Compared by content (a cheap length check first), not by hash.
+    private var lastArtwork: Data?
 
     init(provider: MediaProvider) {
         self.provider = provider
@@ -44,7 +45,7 @@ final class MediaService: ObservableObject {
     func use(_ newProvider: MediaProvider) {
         provider.stop()
         provider = newProvider
-        lastArtworkKey = nil
+        lastArtwork = nil
         nowPlaying = nil; artwork = nil
         subscribe()
         if demanded { provider.start() }
@@ -62,9 +63,8 @@ final class MediaService: ObservableObject {
         let old = nowPlaying
         nowPlaying = new
         if let data = new?.artworkData {
-            let key = data.hashValue
-            if key != lastArtworkKey {
-                lastArtworkKey = key
+            if data != lastArtwork {
+                lastArtwork = data
                 if let img = NSImage(data: data) {
                     artwork = img
                     artworkAccent = AccentExtractor.dominantColor(of: img).map { Color(nsColor: $0) }
@@ -72,7 +72,7 @@ final class MediaService: ObservableObject {
                 }
             }
         } else if new == nil || new?.artworkData == nil {
-            lastArtworkKey = nil
+            lastArtwork = nil
             artwork = nil
             artworkAccent = nil
             withAnimation(.easeInOut(duration: 0.5)) { accent = .white }

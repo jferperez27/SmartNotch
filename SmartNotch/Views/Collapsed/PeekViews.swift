@@ -77,7 +77,7 @@ struct MediaPeekContent: View {
 
 struct ClockPeekContent: View {
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+        TimelineView(.everyMinute) { ctx in
             HStack(spacing: 8) {
                 Text(ctx.date, format: .dateTime.hour().minute()).font(.notchDigits(16, .bold))
                 Text(ctx.date, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day())

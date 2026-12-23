@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Floating tab bar under the expanded notch: tabs on the left (the selected one grows to show its
+/// Floating page bar under the expanded notch: pages on the left (the selected one grows to show its
 /// name), then the lock and settings. Same pure black as the notch so it reads as one object.
 struct NotchDock: View {
     @ObservedObject var model: ExpandedModel
@@ -11,15 +11,15 @@ struct NotchDock: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            ForEach(model.tabs) { tab in
-                let selected = model.currentTab == tab
+            ForEach(model.pages) { page in
+                let selected = model.currentPage?.id == page.id
                 Button {
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { model.selected = tab }
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { model.select(page.id) }
                 } label: {
                     HStack(spacing: 5) {
-                        Image(systemName: tab.symbol).font(.system(size: 11.5, weight: .semibold))
+                        Image(systemName: page.symbol).font(.system(size: 11.5, weight: .semibold))
                         if selected {
-                            Text(tab.title).font(.notch(11.5, .semibold)).lineLimit(1).fixedSize()
+                            Text(page.title).font(.notch(11.5, .semibold)).lineLimit(1).fixedSize()
                                 .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
                         }
                     }
@@ -35,7 +35,7 @@ struct NotchDock: View {
                     .contentShape(Capsule())
                 }
                 .buttonStyle(PressScaleStyle())
-                .help(tab.title)
+                .help(page.title)
             }
 
             Rectangle().fill(.white.opacity(0.14)).frame(width: 1, height: 16).padding(.horizontal, 4)

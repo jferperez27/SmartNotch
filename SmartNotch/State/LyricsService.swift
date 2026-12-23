@@ -13,8 +13,12 @@ final class LyricsService: ObservableObject {
     }
 
     @Published private(set) var state: State = .idle
-    /// Whether the Now Playing tab shows its lyrics column. On by default; survives collapse.
+    /// Whether the Now Playing page shows lyrics at all. On by default; survives collapse.
     @Published var panelOpen = true
+    /// Whether the Now Playing page shows the lyrics large (sing-along) instead of the turntable.
+    @Published var expanded = false
+    /// The pointer is over the strip under the notch, which then fades out of the way.
+    @Published var stripHovered = false
 
     private let provider: LyricsProvider
     private var cache: [String: Lyrics?] = [:]
@@ -22,16 +26,18 @@ final class LyricsService: ObservableObject {
     private let cacheLimit = 64
     private var currentID: String?
     private var task: Task<Void, Never>?
+    private var current: NowPlaying?
 
     init(provider: LyricsProvider = LRCLibLyricsProvider()) { self.provider = provider }
 
     /// Shows lyrics for `np`, fetching them if they aren't cached. Safe to call repeatedly.
     func load(for np: NowPlaying?) {
         guard let np, !np.title.isEmpty else {
-            task?.cancel(); currentID = nil; state = .idle
+            task?.cancel(); currentID = nil; current = nil; state = .idle
             return
         }
         let id = np.trackID
+        current = np
         if id == currentID, state != .failed { return }
         task?.cancel()
         currentID = id
@@ -73,5 +79,6 @@ final class LyricsService: ObservableObject {
         state = .idle
         panelOpen = true
         cache = [:]; cacheOrder = []
+        current = nil
     }
 }

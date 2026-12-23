@@ -66,21 +66,16 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
 
     var usesMedia: Bool { self == .nowPlayingArt || self == .visualizer || self == .nowPlayingTitle }
 
-    /// Width the wing needs to hold this widget.
+    /// Width the wing needs to hold this widget. Few sizes, so most pairs already match.
     var wingWidth: CGFloat {
         switch self {
         case .none: return 0
-        case .nowPlayingArt, .visualizer: return 46
-        case .nowPlayingTitle: return 120
-        case .cpu, .gpu, .memory: return 78
-        case .network: return 84
-        case .battery, .temps: return 66
-        case .clock: return 62
-        case .nextEvent: return 120
-        case .timer: return 76
-        case .market: return 112
-        case .rotating: return 130
-        case .agents: return 100
+        case .nowPlayingArt, .visualizer: return 54
+        case .cpu, .gpu, .memory: return 110   // these also say their name
+        case .network, .battery, .temps, .clock, .timer: return 90
+        case .agents: return 98
+        case .nowPlayingTitle, .market, .rotating: return 144
+        case .nextEvent: return 158   // a two-word title fits
         }
     }
 }

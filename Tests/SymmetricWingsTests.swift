@@ -73,3 +73,51 @@ final class SymmetricWingsTests: XCTestCase {
         XCTAssertFalse(try ConfigMigrator.decode(try ConfigMigrator.encode(c)).behavior.symmetricWings)
     }
 }
+
+@MainActor
+final class TitleRoomTests: XCTestCase {
+    private func plan(_ left: WidgetKind, _ right: WidgetKind, title: String, symmetric: Bool = true,
+                      activity: TransientActivity? = nil) -> WingPlan {
+        var c = DisplayConfig()
+        c.rules.wingsOnlyWhilePlaying = false
+        c.behavior.symmetricWings = symmetric
+        c.slots.leftWing = left; c.slots.rightWing = right
+        return WingPlanner.plan(config: c, state: RuntimeState(mediaPlaying: true, hasTrack: true, activity: activity,
+                                                              titleWidth: TitleRoom.measure(title)))
+    }
+    private let long = "The Long Way Home (Live)"
+
+    func testShortTitleKeepsTheUsualWidth() {
+        XCTAssertEqual(plan(.nowPlayingArt, .rotating, title: "Hey").leftWidth, WidgetKind.rotating.wingWidth)
+    }
+
+    func testLongTitleFitsAndBothSidesMatch() {
+        let p = plan(.nowPlayingArt, .rotating, title: long)
+        XCTAssertGreaterThan(p.leftWidth, WidgetKind.rotating.wingWidth)
+        XCTAssertLessThan(p.leftWidth, TitleRoom.maxWing)
+        XCTAssertGreaterThanOrEqual(p.leftWidth - WingsContainer.edgeInset - ArtWing.titleInset, TitleRoom.measure(long), "no scrolling")
+        XCTAssertEqual(p.leftWidth, p.rightWidth)
+    }
+
+    func testVeryLongTitleStopsAtTheLimit() {
+        let p = plan(.nowPlayingArt, .rotating, title: String(repeating: "Extended remix ", count: 20))
+        XCTAssertEqual(p.leftWidth, TitleRoom.maxWing)
+        var l = NotchLayout(notch: CGSize(width: 220, height: 37)); l.leftWing = p.leftWidth; l.rightWing = p.rightWidth
+        for phase in [NotchPhase.wings, .peek] {
+            XCTAssertLessThanOrEqual(l.frameSize(for: phase).width, NotchWindowController.panelSize.width)
+        }
+    }
+
+    func testOnlyWingsShowingTheTitleGrow() {
+        XCTAssertEqual(plan(.nowPlayingArt, .visualizer, title: long).leftWidth, WidgetKind.nowPlayingArt.wingWidth, "art alone shows no title")
+        XCTAssertEqual(plan(.cpu, .clock, title: long).leftWidth, WidgetKind.cpu.wingWidth)
+        let p = plan(.nowPlayingTitle, .clock, title: long, symmetric: false)
+        XCTAssertGreaterThan(p.leftWidth, WidgetKind.nowPlayingTitle.wingWidth)
+        XCTAssertEqual(p.rightWidth, WidgetKind.clock.wingWidth, "sides not matched: only the title's side grows")
+    }
+
+    func testAlertsKeepTheirOwnWidths() {
+        let a = TransientActivity.charging(percent: 50)
+        XCTAssertEqual(plan(.nowPlayingArt, .rotating, title: long, activity: a).leftWidth, a.wingWidths.left)
+    }
+}

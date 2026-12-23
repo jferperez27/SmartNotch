@@ -31,8 +31,7 @@ final class NotchPreviewModel: ObservableObject {
 
     func update(config new: DisplayConfig) {
         config = new
-        expanded.tabs = AppContext.visibleTabs(new)
-        if !expanded.tabs.contains(expanded.selected), let first = expanded.tabs.first { expanded.selected = first }
+        expanded.setPages(WidgetCatalog.visiblePages(new))
         let plan = WingPlanner.plan(config: new, state: RuntimeState(mediaPlaying: true, eventImminent: false))
         stats.setPinned(WingPlanner.pinnedMetrics(plan))
         market.setEnabled(new.extras.market)
@@ -50,8 +49,9 @@ final class NotchPreviewModel: ObservableObject {
 
 struct NotchPreview: View {
     @ObservedObject var model: NotchPreviewModel
-    /// Shrinks the full-size notch canvas to fit the host window.
-    var scale: CGFloat = 0.9
+    /// How wide to draw it. The full-size notch canvas is shrunk to fit, whatever its own width.
+    var width: CGFloat = 600
+    private var scale: CGFloat { width / NotchWindowController.panelSize.width }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -62,11 +62,11 @@ struct NotchPreview: View {
                 Rectangle().fill(.black.opacity(0.35)).frame(height: model.vm.layout.notch.height * scale)
                     .frame(maxHeight: .infinity, alignment: .top)
                 NotchRootView(model: model.vm, ignoresSafeArea: false)
-                    .frame(width: NotchWindowController.panelSize.width, height: NotchWindowController.panelSize.height)
+                    .frame(width: NotchWindowController.panelSize.width, height: NotchWindowController.previewHeight)
                     .scaleEffect(scale, anchor: .top)
             }
-            .frame(width: NotchWindowController.panelSize.width * scale,
-                   height: NotchWindowController.panelSize.height * scale - 8, alignment: .top)
+            .frame(width: width,
+                   height: NotchWindowController.previewHeight * scale - 8, alignment: .top)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.1)))
 

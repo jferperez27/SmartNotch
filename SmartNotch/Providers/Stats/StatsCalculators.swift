@@ -105,6 +105,7 @@ struct ProcessSample: Equatable {
     /// Cumulative CPU time in nanoseconds.
     var cpuTimeNs: UInt64
     var residentBytes: UInt64
+    var path: String = ""
 }
 
 enum ProcessCalculator {
@@ -115,8 +116,36 @@ enum ProcessCalculator {
             if let before = prev[s.pid], s.cpuTimeNs >= before {
                 cpu = Double(s.cpuTimeNs - before) / (dt * 1e9) * 100
             }
-            return ProcessUsage(pid: s.pid, name: s.name, cpu: cpu, memory: s.residentBytes)
+            return ProcessUsage(pid: s.pid, name: s.name, cpu: cpu, memory: s.residentBytes, bundlePath: bundlePath(s.path))
         }
+    }
+
+    /// The outermost `.app` in a path ("/Applications/Foo.app/Contents/…/Helper.app/…" → "/Applications/Foo.app").
+    static func bundlePath(_ path: String) -> String? {
+        path.range(of: ".app/").map { String(path[..<$0.lowerBound]) + ".app" }
+    }
+
+    /// Adds up each app's processes, so a browser's many helpers count as the browser. Processes
+    /// outside an app are grouped by name.
+    static func byApp(_ list: [ProcessUsage]) -> [ProcessUsage] {
+        var out: [String: ProcessUsage] = [:]
+        for p in list {
+            let key = p.bundlePath ?? p.name
+            if var g = out[key] {
+                g.cpu += p.cpu; g.memory += p.memory; g.pid = min(g.pid, p.pid)
+                out[key] = g
+            } else {
+                var g = p
+                g.name = p.bundlePath.flatMap { MemoryHogLogic.appName(path: $0) } ?? displayName(p.name)
+                out[key] = g
+            }
+        }
+        return Array(out.values)
+    }
+
+    static func displayName(_ name: String) -> String {
+        if name.hasPrefix("com.apple.WebKit") { return "Web content" }
+        return name.hasPrefix("com.apple.") ? String(name.dropFirst(10)) : name
     }
 
     static func topByCPU(_ list: [ProcessUsage], count: Int = 5) -> [ProcessUsage] {
@@ -141,6 +170,17 @@ enum GPUParser {
         }
         return values.max().map { min(100, max(0, $0)) }
     }
+
+    /// Everything the Stats page shows, from the busiest device.
+    static func stats(from statistics: [[String: Any]]) -> GPUStats? {
+        guard let best = statistics.max(by: { (utilization(from: [$0]) ?? -1) < (utilization(from: [$1]) ?? -1) }),
+              let use = utilization(from: [best]) else { return nil }
+        func number(_ key: String) -> NSNumber? { best[key] as? NSNumber }
+        return GPUStats(utilization: use, renderer: number("Renderer Utilization %")?.doubleValue,
+                        tiler: number("Tiler Utilization %")?.doubleValue,
+                        memoryInUse: number("In use system memory")?.uint64Value,
+                        memoryAllocated: number("Alloc system memory")?.uint64Value)
+    }
 }
 
 // MARK: Battery
@@ -162,20 +202,30 @@ enum BatteryParser {
         let remaining = charging ? minutes("Time to Full Charge") : minutes("Time to Empty")
 
         var cycles: Int?, health: Double?, watts: Double?
+        var system: Double?, celsius: Double?, maxMAh: Int?, designMAh: Int?
         if let smart {
             cycles = (smart["CycleCount"] as? NSNumber)?.intValue
             let design = (smart["DesignCapacity"] as? NSNumber)?.doubleValue ?? 0
             // Apple Silicon reports the real mAh in AppleRawMaxCapacity; Intel in MaxCapacity.
             let rawMax = (smart["AppleRawMaxCapacity"] as? NSNumber)?.doubleValue
                 ?? (smart["MaxCapacity"] as? NSNumber)?.doubleValue ?? 0
-            if design > 0, rawMax > 0, rawMax > 100 { health = min(100, rawMax / design * 100) }
+            if design > 0, rawMax > 0, rawMax > 100 {
+                health = min(100, rawMax / design * 100)
+                maxMAh = Int(rawMax); designMAh = Int(design)
+            }
+            // Milliwatts; 0 or absurd while the gauge has no reading.
+            if let mw = ((smart["PowerTelemetryData"] as? [String: Any])?["SystemLoad"] as? NSNumber)?.doubleValue,
+               mw > 0, mw < 1_000_000 { system = mw / 1000 }
+            // Hundredths of a degree.
+            if let t = (smart["Temperature"] as? NSNumber)?.doubleValue, t > 0, t < 10_000 { celsius = t / 100 }
             if let amps = signed(smart["InstantAmperage"] ?? smart["Amperage"]),
                let mv = (smart["Voltage"] as? NSNumber)?.doubleValue {
                 watts = abs(Double(amps)) * mv / 1_000_000
             }
         }
         return BatteryStats(percent: percent, isCharging: charging, isPluggedIn: plugged,
-                            minutesRemaining: remaining, cycleCount: cycles, healthPercent: health, powerWatts: watts)
+                            minutesRemaining: remaining, cycleCount: cycles, healthPercent: health, powerWatts: watts,
+                            systemWatts: system, celsius: celsius, maxCapacity: maxMAh, designCapacity: designMAh)
     }
 
     /// Amperage is a signed 64-bit value that IOKit hands back as an unsigned NSNumber.

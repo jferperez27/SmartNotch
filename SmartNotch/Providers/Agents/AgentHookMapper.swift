@@ -3,6 +3,7 @@ import Foundation
 /// Turns a Claude Code hook payload (JSON on stdin) into an agent status update. Pure.
 ///
 /// UserPromptSubmit → a new task starts (running, title = prompt)
+/// PostToolUse      → thinking again (between tool calls)
 /// PreToolUse       → current step ("Editing X", "Running tests"…); TodoWrite gives real progress
 /// Notification     → waiting for you (permission prompt, idle input)
 /// Stop             → done
@@ -14,11 +15,14 @@ enum AgentHookMapper {
         case ignore
     }
 
-    static func map(_ payload: [String: Any], existing: AgentStatus?, now: Date = Date()) -> Action {
+    /// `thought` is the latest reasoning read from the session transcript (the CLI reads it; nil
+    /// leaves the previous one).
+    static func map(_ payload: [String: Any], existing: AgentStatus?, thought: String? = nil, now: Date = Date()) -> Action {
         guard let event = payload["hook_event_name"] as? String,
               let session = payload["session_id"] as? String, !session.isEmpty else { return .ignore }
         let project = (payload["cwd"] as? String).map { URL(fileURLWithPath: $0).lastPathComponent }
-        var a = existing ?? AgentStatus(id: session, name: "Claude Code", project: project, startedAt: now, updatedAt: now)
+        var a = existing ?? AgentStatus(id: session, name: "Claude Code", provider: .claude, project: project, startedAt: now, updatedAt: now)
+        a.provider = .claude
         if let project { a.project = project }
         a.updatedAt = now
 
@@ -27,6 +31,9 @@ enum AgentHookMapper {
             a.state = .running
             a.title = summarize(payload["prompt"] as? String) ?? a.title
             a.detail = "Thinking…"
+            a.thinking = true
+            a.thought = nil
+            a.history = []
             a.startedAt = now
             a.steps = 0
             a.completed = nil; a.total = nil; a.progress = nil
@@ -34,23 +41,32 @@ enum AgentHookMapper {
             // A tool call without a prompt we saw (e.g. hooks installed mid-session) still counts.
             if a.state != .running { a.state = .running; if existing == nil || existing?.state == .done { a.startedAt = now } }
             a.steps += 1
+            a.thinking = false
+            if let thought { a.thought = thought }
             let tool = payload["tool_name"] as? String ?? "Tool"
             let input = payload["tool_input"] as? [String: Any] ?? [:]
             if let todo = todoProgress(tool: tool, input: input) {
                 a.completed = todo.completed
                 a.total = todo.total
-                a.detail = todo.current ?? a.detail
+                if let current = todo.current { a.record(step: current) }
             } else {
-                a.detail = describe(tool: tool, input: input)
+                a.record(step: describe(tool: tool, input: input))
             }
+        case "PostToolUse":
+            guard existing != nil, a.state == .running else { return .ignore }
+            a.thinking = true
+            if let thought { a.thought = thought }
         case "Notification":
             guard existing != nil else { return .ignore }   // don't create entries just for idle pings
             a.state = .waiting
-            a.detail = summarize(payload["message"] as? String, limit: 60) ?? "Waiting for you"
+            a.thinking = false
+            a.record(step: summarize(payload["message"] as? String, limit: 60) ?? "Waiting for you")
         case "Stop":
             guard existing != nil else { return .ignore }
             a.state = .done
-            a.detail = "Finished"
+            a.thinking = false
+            if let thought { a.thought = thought }   // the final answer's opening line
+            a.record(step: "Finished")
             if let t = a.total, t > 0 { a.completed = t }
         case "SessionEnd":
             return .remove(session)
@@ -58,6 +74,50 @@ enum AgentHookMapper {
             return .ignore
         }
         return .write(a)
+    }
+
+    /// The newest non-empty reasoning or reply text in a Claude Code transcript (JSON lines),
+    /// whitespace and Markdown emphasis flattened, cut to `limit`. Pure.
+    static func latestThought(jsonl: String, limit: Int = 160) -> String? {
+        for line in jsonl.split(whereSeparator: \.isNewline).reversed() {
+            guard line.contains("\"assistant\""),
+                  let obj = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
+                  obj["type"] as? String == "assistant",
+                  let content = (obj["message"] as? [String: Any])?["content"] as? [[String: Any]] else { continue }
+            for block in content.reversed() {
+                let text: String?
+                switch block["type"] as? String {
+                case "thinking": text = block["thinking"] as? String
+                case "text": text = block["text"] as? String
+                default: text = nil
+                }
+                if let t = text.map(flatten), !t.isEmpty {
+                    return t.count > limit ? String(t.prefix(limit - 1)).trimmingCharacters(in: .whitespaces) + "…" : t
+                }
+            }
+        }
+        return nil
+    }
+
+    static func flatten(_ s: String) -> String {
+        s.split(whereSeparator: \.isNewline)
+            .map { $0.drop(while: { $0 == "#" || $0 == " " }) }   // heading markers
+            .joined(separator: " ")
+            .replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
+            .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    }
+
+    /// Reads only the end of the transcript (it can be many MB), so a hook stays fast.
+    static func latestThought(transcriptAt path: String, tailBytes: Int = 128 * 1024) -> String? {
+        guard let h = FileHandle(forReadingAtPath: path) else { return nil }
+        defer { try? h.close() }
+        let size = (try? h.seekToEnd()) ?? 0
+        let start = size > UInt64(tailBytes) ? size - UInt64(tailBytes) : 0
+        try? h.seek(toOffset: start)
+        guard let data = try? h.readToEnd() else { return nil }
+        var text = String(decoding: data, as: UTF8.self)   // a cut multi-byte character just becomes U+FFFD
+        if start > 0, let nl = text.firstIndex(of: "\n") { text = String(text[text.index(after: nl)...]) }   // drop the partial first line
+        return latestThought(jsonl: text)
     }
 
     /// First line of a prompt, trimmed to fit the notch.
@@ -116,8 +176,9 @@ enum AgentCLI {
     static let usage = """
     usage: smartnotch agent <command> [options]
 
-      update --id ID [--name N] [--title T] [--project P] [--status running|waiting|done|failed]
+      update --id ID [--name N] [--provider claude|openai|google|cursor|other] [--title T] [--project P] [--status running|waiting|done|failed]
              [--detail D] [--progress 0..1] [--completed N --total N]
+             [--thinking true|false] [--thought "what it's reasoning about"]
       done   --id ID [--detail D]          mark finished
       fail   --id ID [--detail D]          mark failed
       remove --id ID                       stop showing it
@@ -127,7 +188,14 @@ enum AgentCLI {
       install-hooks | uninstall-hooks      add/remove SmartNotch hooks in ~/.claude/settings.json
     """
 
-    static func run(_ args: [String], directory: AgentDirectory = .default, now: Date = Date()) -> Int32 {
+    /// The app this command was started from: macOS passes its bundle id down to everything run in it.
+    static func hostApp(_ environment: [String: String]) -> String? {
+        guard let id = environment["__CFBundleIdentifier"], !id.isEmpty, id != Bundle.main.bundleIdentifier else { return nil }
+        return id
+    }
+
+    static func run(_ args: [String], directory: AgentDirectory = .default, now: Date = Date(),
+                    environment: [String: String] = ProcessInfo.processInfo.environment) -> Int32 {
         guard let command = args.first else { print(usage); return 1 }
         let opts = options(Array(args.dropFirst()))
         switch command {
@@ -135,8 +203,13 @@ enum AgentCLI {
             let data = FileHandle.standardInput.readDataToEndOfFile()
             guard let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return 0 }
             let existing = (payload["session_id"] as? String).flatMap(directory.read)
-            switch AgentHookMapper.map(payload, existing: existing, now: now) {
-            case .write(let a): try? directory.write(a)
+            let event = payload["hook_event_name"] as? String
+            let wantsThought = ["PreToolUse", "PostToolUse", "Stop"].contains(event ?? "") && existing != nil
+            let thought = wantsThought ? (payload["transcript_path"] as? String).flatMap { AgentHookMapper.latestThought(transcriptAt: $0) } : nil
+            switch AgentHookMapper.map(payload, existing: existing, thought: thought, now: now) {
+            case .write(var a):
+                a.app = hostApp(environment) ?? a.app
+                try? directory.write(a)
             case .remove(let id): directory.remove(id)
             case .ignore: break
             }
@@ -144,19 +217,32 @@ enum AgentCLI {
         case "update", "done", "fail":
             guard let id = opts["id"] else { print("--id is required"); return 1 }
             var a = directory.read(id) ?? AgentStatus(id: id, startedAt: now, updatedAt: now)
+            a.app = hostApp(environment) ?? a.app
             if let v = opts["name"] { a.name = v }
+            if let v = opts["provider"] {
+                guard let p = AgentProvider(alias: v) else {
+                    print("unknown --provider \(v) (claude, openai, google, cursor, other)"); return 1
+                }
+                a.provider = p
+            }
             if let v = opts["title"] { a.title = v }
             if let v = opts["project"] { a.project = v }
-            if let v = opts["detail"] { a.detail = v }
+            if let v = opts["detail"], command == "update" { a.record(step: v); a.thinking = false }
+            if let v = opts["thinking"] { a.thinking = v == "true" || v == "1" || v == "yes" }
+            if let v = opts["thought"] { a.thought = v.isEmpty ? nil : AgentHookMapper.summarize(v, limit: 160) }
             if let v = opts["progress"].flatMap(Double.init) { a.progress = v }
             if let v = opts["completed"].flatMap(Int.init) { a.completed = v }
             if let v = opts["total"].flatMap(Int.init) { a.total = v }
             if let v = opts["status"].flatMap(AgentStatus.State.init) {
-                if v == .running, a.state != .running { a.startedAt = now }
+                if v == .running, a.state != .running {
+                    a.startedAt = now
+                    if a.state == .done || a.state == .failed { a.history = [] }   // a new run
+                }
                 a.state = v
             }
-            if command == "done" { a.state = .done; a.detail = opts["detail"] ?? "Finished" }
-            if command == "fail" { a.state = .failed; a.detail = opts["detail"] ?? "Failed" }
+            if command != "update" { a.thinking = false }
+            if command == "done" { a.state = .done; a.record(step: opts["detail"] ?? "Finished") }
+            if command == "fail" { a.state = .failed; a.record(step: opts["detail"] ?? "Failed") }
             a.updatedAt = now
             do { try directory.write(a) } catch { print("could not write: \(error.localizedDescription)"); return 1 }
             return 0
@@ -168,7 +254,7 @@ enum AgentCLI {
         case "list":
             for a in AgentLogic.visible(directory.all(), now: now) {
                 let p = AgentLogic.progressText(a).map { " \($0)" } ?? ""
-                print("\(a.state.rawValue.padding(toLength: 8, withPad: " ", startingAt: 0)) \(a.name) · \(a.project ?? "-") · \(a.title ?? "")\(p) — \(a.detail ?? "")")
+                print("\(a.state.rawValue.padding(toLength: 8, withPad: " ", startingAt: 0)) \(a.name) [\(a.resolvedProvider.rawValue)] · \(a.project ?? "-") · \(a.title ?? "")\(p) — \(a.detail ?? "")")
             }
             return 0
         case "install-hooks", "uninstall-hooks":
@@ -197,16 +283,35 @@ enum AgentCLI {
 /// Adds/removes SmartNotch's hooks in Claude Code's user settings, keeping a backup and leaving
 /// every other setting and hook untouched.
 enum ClaudeHooksInstaller {
-    static let events = ["UserPromptSubmit", "PreToolUse", "Notification", "Stop", "SessionEnd"]
+    static let events = ["UserPromptSubmit", "PreToolUse", "PostToolUse", "Notification", "Stop", "SessionEnd"]
     static let marker = "agent hook"
 
-    static var settingsURL: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json") }
+    /// Follows a symlink (dotfiles kept in a repo), which an atomic write would otherwise replace with a plain file.
+    static var settingsURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json").resolvingSymlinksInPath()
+    }
 
     /// The command Claude Code should run: the `smartnotch` launcher if installed, else this binary.
     static func defaultCommand() -> String {
         let launcher = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin/smartnotch").path
         if FileManager.default.isExecutableFile(atPath: launcher) { return "'\(launcher)' agent hook" }
         return "'\(Bundle.main.executablePath ?? "SmartNotch")' agent hook"
+    }
+
+    static func isInstalled() -> Bool {
+        guard let data = try? Data(contentsOf: settingsURL),
+              let settings = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return false }
+        return isInstalled(in: settings)
+    }
+
+    /// Pure: every event has SmartNotch's hook (older installs miss some, and need installing again).
+    static func isInstalled(in settings: [String: Any]) -> Bool {
+        let hooks = settings["hooks"] as? [String: Any] ?? [:]
+        return events.allSatisfy { event in
+            (hooks[event] as? [[String: Any]] ?? []).contains { group in
+                (group["hooks"] as? [[String: Any]] ?? []).contains { (($0["command"] as? String) ?? "").contains(marker) }
+            }
+        }
     }
 
     static func run(install: Bool, command: String?) -> Int32 {
@@ -248,7 +353,7 @@ enum ClaudeHooksInstaller {
             }
             if install {
                 var group: [String: Any] = ["hooks": [["type": "command", "command": command, "timeout": 5]]]
-                if event == "PreToolUse" { group["matcher"] = "*" }
+                if event == "PreToolUse" || event == "PostToolUse" { group["matcher"] = "*" }
                 groups.append(group)
             }
             if groups.isEmpty { hooks.removeValue(forKey: event) } else { hooks[event] = groups }

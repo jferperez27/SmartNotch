@@ -56,7 +56,7 @@ final class AdapterParserThirdPartyTests: XCTestCase {
     /// The shape a third-party player's event arrives in through the adapter (fictional track).
     func testThirdPartyClientEventParses() {
         let json = #"{"artist":"Harbor Lights","elapsed":0.339,"rate":1,"title":"Slow Tide","duration":199.946,"album":"Coastlines","playing":1,"timestamp":1796922811.144082,"pid":92446}"#
-        guard case .nowPlaying(let np, let pid)? = AdapterParser.parse(line: Data(json.utf8)) else { return XCTFail() }
+        guard case .nowPlaying(let np, let pid, _)? = AdapterParser.parse(line: Data(json.utf8)) else { return XCTFail() }
         XCTAssertEqual(np.title, "Slow Tide")
         XCTAssertTrue(np.isPlaying)
         XCTAssertEqual(pid, 92446)

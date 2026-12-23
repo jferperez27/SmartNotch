@@ -32,9 +32,9 @@ final class MirrorConfigTests: XCTestCase {
 
     func testMirrorTabHiddenUntilEnabled() {
         var c = DisplayConfig()
-        XCTAssertFalse(AppContext.visibleTabs(c).contains(.mirror))
+        XCTAssertFalse(visiblePageIDs(c).contains("mirror"))
         c.extras.mirror = true
-        XCTAssertTrue(AppContext.visibleTabs(c).contains(.mirror))
+        XCTAssertTrue(visiblePageIDs(c).contains("mirror"))
     }
 
     func testOlderConfigWithoutMirrorKeyStillLoads() throws {

@@ -20,12 +20,14 @@ struct NotchContentBuilder {
                                             right: plan.rightLive ? plan.right : .none, env: env,
                                             activity: env.activity)) },
             peek: { AnyView(PeekContainer(kind: config.slots.peek, env: env, layout: $0, calendarEnabled: config.extras.calendar)) },
-            expanded: { AnyView(ExpandedContainer(layout: $0, env: env, model: expanded, lock: lock, display: display, openSettings: openSettings)) },
+            expanded: { AnyView(ExpandedContainer(layout: $0, env: env, model: expanded, lock: lock, display: display, openSettings: openSettings)
+            ) },
             dock: { _ in AnyView(NotchDock(model: expanded, lock: lock, display: display, openSettings: openSettings)) },
             lyrics: { layout in
                 guard let lyrics = env.lyrics else { return AnyView(EmptyView()) }
                 return AnyView(LyricsStrip(media: env.media, lyrics: lyrics, style: layout.lyricsStyle,
-                                           height: layout.lyricsStrip, maxWidth: layout.lyricsMaxWidth))
+                                           height: layout.lyricsStrip, maxWidth: layout.lyricsMaxWidth)
+                )
             })
     }
 }

@@ -12,11 +12,22 @@ struct NotchRootView: View {
         let lift = model.shapePhase == .expanded ? 1.0 : (model.shapePhase == .peek ? 0.5 : 0.0)
 
         ZStack(alignment: .top) {
+            if let dawn = model.dawnGlow {
+                shape.stroke(dawn, lineWidth: 12).blur(radius: 7)
+                    .frame(width: size.width, height: size.height)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+            if let glow = model.alertGlow {
+                AlertGlowRing(glow: glow, shape: shape, layer: .bloom)
+                    .frame(width: size.width, height: size.height)
+                    .transition(.opacity)
+            }
             shape
                 .fill(Color.black)
                 .shadow(color: .black.opacity(0.45 * lift), radius: 14, y: 6)
-            if model.shapePhase >= .peek {
-                AccentGlow(color: model.accentColor, active: model.shapePhase >= .peek)
+            if model.shapePhase >= .peek, !(model.hidesAccentGlow && model.shapePhase == .expanded) {
+                AccentGlow(color: model.alertGlow.map { $0.urgency.tint } ?? model.accentColor, active: model.shapePhase >= .peek)
                     .frame(width: size.width, height: size.height)
                     .allowsHitTesting(false)
                     .clipShape(shape)
@@ -36,7 +47,14 @@ struct NotchRootView: View {
             }
             .frame(width: size.width, height: size.height, alignment: .top)
             .clipShape(shape)
+            if let glow = model.alertGlow {
+                AlertGlowRing(glow: glow, shape: shape, layer: .edge)
+                    .frame(width: size.width, height: size.height)
+                    .transition(.opacity)
+            }
         }
+        .animation(.easeInOut(duration: 0.4), value: model.alertGlow)
+        .animation(.easeOut(duration: 0.35), value: model.dawnGlow)
         .frame(width: size.width, height: size.height)
         .dropDestination(for: URL.self) { urls, _ in
             model.fileDrop?.perform(urls.filter(\.isFileURL)) ?? false

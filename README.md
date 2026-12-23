@@ -2,136 +2,162 @@
 
 # SmartNotch
 
-**Your MacBook's notch, turned into a quiet, live info surface.**
+### The notch, put to work.
 
-What's playing (and the words to it), how your Mac is doing, what your AI agents are up to, your
-messages and inbox, and what's next, right where your eyes already are, without opening a window.
+SmartNotch turns the black cutout at the top of your MacBook into a calm, live space for<br>
+your music, your meetings, your Mac and your AI agents.
 
-![macOS 14+](https://img.shields.io/badge/macOS-14%2B-black?logo=apple)
-![Swift](https://img.shields.io/badge/Swift-SwiftUI-orange?logo=swift)
-![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+[![macOS 14+](https://img.shields.io/badge/macOS-14%2B-black?logo=apple)](#install)
+[![Swift](https://img.shields.io/badge/Swift-SwiftUI-orange?logo=swift&logoColor=white)](#development)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-<img src="docs/images/hero.png" alt="SmartNotch expanded under the MacBook notch, showing Now Playing with album art and playback controls, with a floating tab bar underneath" width="820">
+**[Download](https://github.com/jferperez27/SmartNotch/releases/latest)** ·
+[Features](#features) · [Install](#install) · [Privacy](#privacy-and-permissions) · [Troubleshooting](#troubleshooting)
+
+<img src="docs/images/hero.gif" alt="The notch opens from a slim strip into widgets, then a turntable, a calendar and a list of AI agents, and closes again" width="900">
 
 </div>
 
----
-
-## Why SmartNotch
-
-The notch sits in the middle of your screen all day doing nothing. SmartNotch makes it useful
-while staying out of the way: it rests as a slim black strip that blends into the hardware
-notch, peeks when you hover, and expands into a small panel when you click. Everything runs
-locally, it's open source, and it costs well under 1% CPU.
-
-<p align="center">
-  <img src="docs/images/states.gif" alt="The notch morphing from idle, to a slim strip, to a hover peek, to the expanded panel" width="640">
-</p>
+- **Out of the way.** It rests as a slim strip that blends into the hardware. Point at it to peek, click to open.
+- **On your Mac.** No account, no analytics, no server of ours. Features that need a permission are off until you turn them on.
+- **Light.** Native Swift with no third-party dependencies, and nothing runs for a feature you've switched off.
+- **Free and open source**, under the MIT license.
 
 ## Features
 
-### Now Playing, from any app
+### A record player for whatever's playing
 
-Album art, title, a scrubbable progress bar, and controls for Spotify, Apple Music, browsers, and
-third-party players: anything that reports to macOS's Now Playing. When the song changes, the
-notch briefly peeks with the new track, the app it's coming from, and a live visualizer.
-
-<p align="center">
-  <img src="docs/images/peek.png" alt="A hover peek showing the playing app's icon, NOW PLAYING label, a visualizer, and the track title and artist" width="680">
-</p>
-
-### Lyrics, in time with the song
-
-Open the lyrics column in Now Playing and the words scroll along with the track. Turn on the
-lyrics strip and the current line also sits in a small tab under the collapsed notch while music
-plays, so you can follow along without opening anything. Lyrics come from
-[LRCLIB](https://lrclib.net), a free, open lyrics database.
+Spotify, Apple Music, a browser tab: anything that reports to macOS's Now Playing goes on the turntable.
+The tonearm is the progress bar, so drag the needle to seek and click the record to pause. Click the lyrics
+and they fill the notch, in time with the song.
 
 <p align="center">
-  <img src="docs/images/lyrics.png" alt="Now Playing expanded with album art, controls and a synced lyrics column showing the current and next line" width="820">
-</p>
-<p align="center">
-  <img src="docs/images/lyrics-strip.png" alt="The collapsed notch with album art and a visualizer, and the current lyric line in a small tab underneath" width="680">
+  <img src="docs/images/lyrics.gif" alt="A spinning record with synced lyrics beside it, which then expand to fill the notch line by line" width="820">
 </p>
 
-### Always on, always changing
-
-Turn on **ambient mode** and the notch stays open as a slim strip while you work. Album art and
-the track sit on one side; the other side cycles through whatever you choose: memory, CPU,
-your next meeting, a market ticker, or your running agents.
+With the notch closed, the current line can sit just underneath it.
 
 <p align="center">
-  <img src="docs/images/ambient.gif" alt="The ambient strip with album art on the left and a rotating slot on the right cycling through agent progress, memory, a market price and CPU" width="760">
+  <img src="docs/images/lyrics-strip.png" alt="The closed notch with album art and a visualizer, and the current lyric in a small tab below" width="680">
 </p>
 
-### Agent progress
+### Know when your AI agents need you
 
-See what Claude Code (or any long-running job) is doing without switching windows: the task,
-the current step ("Editing ForecastView.swift"), real progress from its todo list ("3/7"), and how
-long it's been running. When an agent finishes or needs your input, the notch tells you.
+See what Claude Code, Codex, Gemini, Cursor or any long-running script is doing: the current step, real
+progress, and how long it's been at it. When one finishes or has a question, the notch tells you, and one
+click takes you to the right app to answer.
 
 <p align="center">
-  <img src="docs/images/agents.png" alt="The Agents tab listing three agents with progress rings, current steps, progress like 3/7 and 62%, and elapsed time" width="820">
+  <img src="docs/images/agents.gif" alt="The Agents page: five agents in a list, one working through its steps, another asking to run a test suite" width="820">
 </p>
 
-### Messages and Gmail
+Claude Code connects with one click. Everything else can report with [one command](#show-your-ai-agents).
 
-Read and answer iMessages and texts without switching apps: conversations show up with contact
-names and unread counts, and you can reply right from the notch. Connect Gmail to see your unread
-inbox (Primary only, if you like), and archive, star, mark as read or reply in a click. When a
-new message or email arrives, the notch shows who it's from, with a preview if you want one.
+### Your day at a glance
 
-Both are off until you switch them on in Settings → Messages & Mail.
+When you're free until, what's next, and a Join button for Zoom, Meet, Teams and Webex. The notch peeks a few
+minutes before a meeting starts.
 
 <p align="center">
-  <img src="docs/images/messages.png" alt="The Messages tab listing conversations with avatars, an unread badge and the latest message, with a reply field underneath" width="820">
-  <img src="docs/images/mail.png" alt="The Gmail tab with an unread inbox list on the left and the selected email on the right with Archive, Read and Reply buttons" width="820">
-</p>
-<p align="center">
-  <img src="docs/images/alerts.png" alt="Alerts in the notch strip for a new iMessage and a new email, each showing the sender and a preview" width="620">
+  <img src="docs/images/calendar.png" alt="The Calendar page: Free until 11:30 AM, a strip of the week, an hour-by-hour tape of today and a Join button" width="820">
 </p>
 
-### System stats
-
-CPU (with efficiency and performance cores), GPU, memory pressure, disk, network, battery health,
-temperatures and fans, each with a sparkline. Tap a tile for details like top processes. Pin any
-metric to the strip beside the notch.
+The timer knows your calendar too: a focus plan fits as many rounds as it can before your next meeting.
 
 <p align="center">
-  <img src="docs/images/stats.png" alt="The Stats tab: a grid of tiles for CPU, GPU, memory, disk, network, battery, temperature and load, each with a value and sparkline" width="760">
+  <img src="docs/images/timer.png" alt="The Timer page: focus until 10:23 AM, with two more rounds laid out before a design review" width="820">
 </p>
 
-### And more
+### A good morning, and a quiet welcome back
 
-| | |
-|---|---|
-| <img src="docs/images/shelf.png" alt="The file shelf holding four files with previews" width="400"> | <img src="docs/images/timer.png" alt="The timer tab with a progress ring counting down" width="400"> |
-| **File shelf**: drag files onto the notch to hold them, drag them back out into any app, or AirDrop them. | **Timer & Pomodoro**: a countdown with a ring in the strip, focus/break cycles, and an alert when it's done. |
+The first time you unlock your Mac each day, a sun rises beside the camera. Point at it for your day on an arc:
+events, weather, and what came in overnight. Step away for a while and it catches you up when you return.
 
 <p align="center">
-  <img src="docs/images/activities.png" alt="Brief live activities in the notch strip: charging with battery percentage, AirPods connected with battery, volume level, and an agent finishing" width="620">
+  <img src="docs/images/greeting.gif" alt="A sun beside the notch says good morning, then opens into a sleepy sun that wakes up and settles on an arc of the day's events" width="820">
 </p>
 
-**Live activities** flash in the strip for a moment: charger connected, AirPods connected (with
-battery), volume and brightness changes, Focus on/off, new messages and email, and agents finishing.
+### Your Mac, in plain words
 
-Also included: a **calendar** with one-click meeting joins for Zoom, Meet and Teams links, a
-**market ticker** (gold futures by default, any symbol you like), a **Mirror** that uses the front
-camera, an opt-in **audio-reactive visualizer**, and a **lock** that keeps the expanded view open
-on one display or all of them.
-
-## Make it yours
-
-A first-launch setup walks you through picking a look, and everything can be changed later in
-Settings, organized by task in a sidebar with search: what each side of the notch shows (drag and
-drop), what the rotating slot cycles through and how fast, album-art size, lyrics, hover timing,
-which tabs appear and in what order, and which displays show the notch (displays without a notch
-get a pill instead). A live preview shows each change as you make it.
+Stats opens with a sentence, not a wall of graphs: how your Mac is doing, what's working hardest, and how long
+the battery will last. Click CPU, GPU, memory, power, network, storage, battery or heat for its last ten
+minutes. If memory runs short, it names the app responsible and offers to quit it.
 
 <p align="center">
-  <img src="docs/images/welcome.png" alt="The setup window with a live preview of the notch and preset choices: Ambient, Monitor and Minimal" width="560">
-  <img src="docs/images/settings.png" alt="The Settings window with a live notch preview and drag-and-drop widget slots" width="560">
+  <img src="docs/images/stats.png" alt="The Stats page: Running comfortably, with a ten-minute CPU chart, a list of metrics and the busiest apps" width="820">
 </p>
+
+### Messages and mail, without switching apps
+
+Read and answer iMessages, and clear your Gmail inbox: archive, star, mark as read or reply. Both are off until
+you connect them.
+
+<p align="center">
+  <img src="docs/images/messages.png" alt="The Messages page: two conversations, an unread badge and a reply field" width="820">
+</p>
+<p align="center">
+  <img src="docs/images/mail.png" alt="The Gmail page: an unread inbox and the open message, with Archive, Read and Reply" width="820">
+</p>
+
+### Little things, right when they happen
+
+Charging, headphones, volume, brightness, new messages, low battery, Wi-Fi and VPN changes, an agent finishing:
+each shows for a moment, then gets out of the way. Every one has its own switch.
+
+<p align="center">
+  <img src="docs/images/activities.gif" alt="Alerts in the notch, one after another: charging, AirPods, volume, a message, an agent finishing and a low battery" width="760">
+</p>
+
+### Weather that speaks up when it matters
+
+In the US, official warnings from the National Weather Service open the notch and say what to do first. You'll
+also hear when rain is about to start.
+
+<p align="center">
+  <img src="docs/images/weather.png" alt="A test tornado warning with a red glow around the notch: Take cover now, lowest floor, interior room, away from windows" width="820">
+</p>
+
+> SmartNotch can be late or miss an alert. It does not replace Wireless Emergency Alerts, NOAA Weather Radio,
+> local sirens or official sources.
+
+### Arrange it your way
+
+Press and hold any widget and they all start to jiggle, just like on your phone. Drag them around, resize them,
+add pages, or pick new ones from the gallery.
+
+<p align="center">
+  <img src="docs/images/customize.gif" alt="Edit mode: jiggling widgets, with the CPU widget being dragged to a new place" width="820">
+</p>
+<p align="center">
+  <img src="docs/images/gallery.png" alt="The widget gallery open over the notch's pages, with live previews of each widget" width="820">
+</p>
+
+The strip beside the notch is yours as well. Turn on **ambient mode** to keep it open, and let one side rotate
+through what you care about: CPU, memory, your next event, your agents.
+
+<p align="center">
+  <img src="docs/images/ambient.gif" alt="The strip beside the notch with the current song on the left, and CPU, memory and the next event taking turns on the right" width="760">
+</p>
+
+### And also
+
+- **File shelf.** Drop files on the notch, drag them out into any app, or AirDrop them.
+- **Mirror.** Check your camera before a call.
+- **Market ticker.** Any symbol you like.
+- **Lock.** Keep the notch open on one display, or all of them.
+- **Every display.** Screens without a notch get a pill instead, and you can turn it off for each one.
+- **Hides when it should.** In fullscreen apps, or while you share your screen, if you want.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/shelf.png" alt="The file shelf holding an image, two PDFs and a note"></td>
+<td width="50%"><img src="docs/images/home.png" alt="The Home page: music, CPU, memory, network, GPU and a clock"></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/welcome.png" alt="First-launch setup with a live preview and three looks: Ambient, Monitor and Minimal"></td>
+<td width="50%"><img src="docs/images/settings.png" alt="Settings, with a live preview of the notch and widgets to place on either side"></td>
+</tr>
+</table>
 
 ## Install
 
@@ -182,9 +208,16 @@ use). To also get a `run smartnotch` alias, install with `./install.sh --with-ru
 To start SmartNotch when you log in, turn on **Launch at login** in the setup window or in
 Settings → General.
 
-### Show your Claude Code agents
+## Connect your things
 
-If you built from source:
+Everything here is optional. Open a section when you need it.
+
+<a name="show-your-ai-agents"></a>
+<details>
+<summary><b>AI agents</b>: Claude Code in one click, anything else in one command</summary>
+<br>
+
+Open the Agents page and click **Connect Claude Code**, or do it from Terminal. If you built from source:
 
 ```sh
 smartnotch agent install-hooks
@@ -208,7 +241,14 @@ smartnotch agent update --id build --name Build --title "Release build" --progre
 smartnotch agent done --id build
 ```
 
-### Connect Gmail
+Add `--provider codex`, `gemini` or `cursor` to show that agent's mark. SmartNotch isn't made by or
+affiliated with any of these companies.
+
+</details>
+
+<details>
+<summary><b>Gmail</b>: about three minutes, once</summary>
+<br>
 
 SmartNotch doesn't ship any Google credentials and nothing goes through a server of ours: it talks
 to Gmail directly with an OAuth client that you create, once, in about three minutes.
@@ -224,29 +264,42 @@ While the Google app is in *Testing*, Google signs you out every 7 days. Publish
 is needed for your own use) keeps you signed in. The client secret and your sign-in are stored
 in your keychain.
 
-### Connect Messages
+</details>
+
+<details>
+<summary><b>Messages</b>: one macOS permission</summary>
+<br>
 
 Turn on Messages in Settings → Messages & Mail and add SmartNotch under System Settings → Privacy
 & Security → **Full Disk Access**. SmartNotch only ever reads the Messages database; it never
 writes to it. Replies are sent through the Messages app, so macOS asks once for permission to
 control it. Contacts access is optional and only used to show names instead of numbers.
 
+</details>
+
 ## Using it
 
-- **Hover** the notch to peek; **click** (or keep hovering) to expand.
-- Switch tabs in the **floating bar** under the expanded notch.
-- Click the **lock** in that bar to keep the panel open while you work.
-- **Settings…**, the setup window, and **Quit** live in the menu bar capsule icon.
+| Do this | To |
+|---|---|
+| **Point** at the notch | Peek |
+| **Click** it, or keep pointing | Open it |
+| Click an icon in the **bar below** | Switch pages |
+| Click the **lock** in that bar | Keep it open while you work |
+| **Press and hold** a widget | Rearrange, resize, add or remove widgets |
+| Click the **capsule** in the menu bar | Open Settings, setup, or quit |
 
 ## Privacy and permissions
 
 SmartNotch runs entirely on your Mac and has no accounts, analytics or telemetry. It makes
-network requests only for features you turn on:
+network requests only for these features:
 
 - **Lyrics**: sends the playing song's title, artist, album and length to
   [lrclib.net](https://lrclib.net) to look up its lyrics. On by default; turn it off in
   Settings → Music & Lyrics.
 - **Gmail**: talks only to Google's own sign-in and Gmail APIs, using your own OAuth client.
+- **Weather** (off by default): sends your location, rounded to about 1 km, to
+  [Open-Meteo](https://open-meteo.com) for the forecast and, in the US, to the National Weather Service for
+  alerts and NOAA for radar. A typed place is looked up once with Apple.
 - **Market ticker**: fetches quotes for your symbol from a public quote feed.
 - **Update checker**: only if you set a feed URL in Settings.
 - **Public IP**: only when you click *Show* in the network stats.
@@ -257,6 +310,8 @@ macOS asks for a permission only when you enable a feature that needs it:
 |---|---|
 | Automation (Spotify, Music) | Fallback playback control if macOS's Now Playing isn't available |
 | Calendars | Next event and meeting links |
+| Location | Weather where you are (or type a city instead) |
+| Reminders | Reminders due today in the morning greeting |
 | Bluetooth | AirPods and headphones connecting |
 | Focus | Showing Focus turning on and off |
 | Camera | Mirror |
@@ -292,7 +347,7 @@ If you installed the Claude Code hooks, run `smartnotch agent uninstall-hooks` f
   Security → Full Disk Access (use the **+** button if it isn't listed). SmartNotch notices the
   change by itself; no restart needed.
 - **No lyrics for a song.** LRCLIB doesn't have every track, especially new or very obscure ones.
-  SmartNotch hides the lyrics column for songs it can't find.
+  SmartNotch hides the lyrics for songs it can't find.
 - **The notch doesn't line up on an external display.** Displays without a hardware notch get a
   pill at the top center; you can turn it off per display in Settings → Displays.
 - **Build fails.** Open Xcode once to accept the license and finish installing components, then

@@ -2,6 +2,7 @@ import Foundation
 import IOKit
 import IOKit.ps
 import SystemConfiguration
+import CoreWLAN
 import Darwin
 
 // Thin wrappers over the system APIs. Each sampler keeps its own previous-sample state and
@@ -127,6 +128,7 @@ final class MemorySampler {
 
 final class ProcessSampler {
     private var prevCPU: [Int32: UInt64] = [:]
+    private var names: [Int32: (name: String, path: String)] = [:]
     private var prevTime: Date?
     private let timebase: mach_timebase_info_data_t = {
         var tb = mach_timebase_info_data_t(); mach_timebase_info(&tb); return tb
@@ -142,22 +144,47 @@ final class ProcessSampler {
 
         var samples: [ProcessSample] = []
         samples.reserveCapacity(Int(got))
+        var seenNames: [Int32: (name: String, path: String)] = [:]
+        seenNames.reserveCapacity(Int(got))
         var nameBuf = [CChar](repeating: 0, count: 256)
+        var pathBuf = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
         for pid in pids.prefix(Int(got)) where pid > 0 {
             var ti = proc_taskinfo()
             let size = Int32(MemoryLayout<proc_taskinfo>.size)
             guard proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &ti, size) == size else { continue }
             let ticks = ti.pti_total_user &+ ti.pti_total_system
             let ns = ticks &* UInt64(timebase.numer) / UInt64(max(1, timebase.denom))
-            proc_name(pid, &nameBuf, UInt32(nameBuf.count))
-            samples.append(ProcessSample(pid: pid, name: String(cString: nameBuf), cpuTimeNs: ns, residentBytes: ti.pti_resident_size))
+            // A process's name never changes, so look it up once per pid. A pid reused by a new
+            // process shows up with less CPU time than we last saw for it: look that one up again.
+            let who: (name: String, path: String)
+            if let cached = names[pid], ns >= (prevCPU[pid] ?? 0) {
+                who = cached
+            } else {
+                proc_name(pid, &nameBuf, UInt32(nameBuf.count))
+                let path = proc_pidpath(pid, &pathBuf, UInt32(pathBuf.count)) > 0 ? String(cString: pathBuf) : ""
+                who = (String(cString: nameBuf), path)
+            }
+            seenNames[pid] = who
+            samples.append(ProcessSample(pid: pid, name: who.name, cpuTimeNs: ns,
+                                         residentBytes: Self.footprint(pid) ?? ti.pti_resident_size, path: who.path))
         }
+        names = seenNames   // only live pids: the cache never grows past the process table
         defer {
             prevCPU = Dictionary(samples.map { ($0.pid, $0.cpuTimeNs) }, uniquingKeysWith: { $1 })
             prevTime = now
         }
         guard let prevTime else { return [] }
         return ProcessCalculator.usage(prev: prevCPU, curr: samples, dt: now.timeIntervalSince(prevTime))
+    }
+
+    /// Activity Monitor's "Memory". Resident size counts shared pages once per process, which
+    /// overstates apps made of many helpers when they are added up.
+    private static func footprint(_ pid: Int32) -> UInt64? {
+        var info = rusage_info_v2()
+        let ok = withUnsafeMutablePointer(to: &info) { ptr in
+            ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V2, $0) }
+        }
+        return ok == 0 && info.ri_phys_footprint > 0 ? info.ri_phys_footprint : nil
     }
 }
 
@@ -166,7 +193,7 @@ final class ProcessSampler {
 enum GPUSampler {
     static func sample() -> GPUStats? {
         let stats = ioProperties(matching: "IOAccelerator", keys: ["PerformanceStatistics"]).compactMap { $0["PerformanceStatistics"] as? [String: Any] }
-        return GPUParser.utilization(from: stats).map { GPUStats(utilization: $0) }
+        return GPUParser.stats(from: stats)
     }
 }
 
@@ -191,6 +218,7 @@ final class DiskSampler {
             stats.readBps = r.read; stats.writeBps = r.write
         }
         prev = curr; prevTime = now
+        stats.readTotal = curr?.rx; stats.writtenTotal = curr?.tx
         return stats
     }
 
@@ -224,56 +252,66 @@ final class DiskSampler {
 final class NetworkSampler {
     private var prev: [String: ByteCounters]?
     private var prevTime: Date?
+    /// One dynamic-store session for the sampler's lifetime (creating one is an IPC round trip).
+    private lazy var store = SCDynamicStoreCreate(nil, "SmartNotch" as CFString, nil, nil)
 
     func sample(now: Date = Date()) -> NetworkStats {
         var stats = NetworkStats()
-        let curr = Self.counters()
+        let primary = primaryInterface()
+        let (curr, ip) = Self.read(ipv4Of: primary)
         if let prev, let prevTime {
             let r = RateCalculator.networkRates(prev: prev, curr: curr, dt: now.timeIntervalSince(prevTime))
             stats.downBps = r.down; stats.upBps = r.up
         }
         prev = curr; prevTime = now
-        let primary = Self.primaryInterface()
         stats.interface = primary
-        stats.localIP = primary.flatMap(Self.ipv4Address(of:))
+        stats.localIP = ip
         return stats
     }
 
-    static func counters() -> [String: ByteCounters] {
-        var head: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&head) == 0, let first = head else { return [:] }
-        defer { freeifaddrs(head) }
-        var out: [String: ByteCounters] = [:]
-        for ptr in sequence(first: first, next: { $0.pointee.ifa_next }) {
-            let ifa = ptr.pointee
-            guard let addr = ifa.ifa_addr, addr.pointee.sa_family == UInt8(AF_LINK), let data = ifa.ifa_data else { continue }
-            let d = data.assumingMemoryBound(to: if_data.self).pointee
-            out[String(cString: ifa.ifa_name)] = ByteCounters(rx: UInt64(d.ifi_ibytes), tx: UInt64(d.ifi_obytes))
+    private var wifi: (link: WiFiLink?, at: Date) = (nil, .distantPast)
+
+    /// Signal and link rate, at most every 5 s (each read is an XPC round trip to the Wi-Fi daemon).
+    /// Neither needs Location access; the network's name would.
+    func wifiLink(primary: String?, now: Date = Date()) -> WiFiLink? {
+        guard now.timeIntervalSince(wifi.at) >= 5 else { return wifi.link }
+        var link: WiFiLink?
+        if let i = CWWiFiClient.shared().interface(), i.interfaceName == primary, i.rssiValue() < 0 {
+            link = WiFiLink(rssi: i.rssiValue(), linkMbps: i.transmitRate())
         }
-        return out
+        wifi = (link, now)
+        return link
     }
 
-    static func primaryInterface() -> String? {
-        guard let store = SCDynamicStoreCreate(nil, "SmartNotch" as CFString, nil, nil),
+    private func primaryInterface() -> String? {
+        guard let store,
               let dict = SCDynamicStoreCopyValue(store, "State:/Network/Global/IPv4" as CFString) as? [String: Any]
         else { return nil }
         return dict["PrimaryInterface"] as? String
     }
 
-    static func ipv4Address(of interface: String) -> String? {
+    /// One pass over the interface list: byte counters per link, plus the IPv4 address of `interface`.
+    static func read(ipv4Of interface: String?) -> (counters: [String: ByteCounters], ipv4: String?) {
         var head: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&head) == 0, let first = head else { return nil }
+        guard getifaddrs(&head) == 0, let first = head else { return ([:], nil) }
         defer { freeifaddrs(head) }
+        var out: [String: ByteCounters] = [:]
+        var ip: String?
         for ptr in sequence(first: first, next: { $0.pointee.ifa_next }) {
             let ifa = ptr.pointee
-            guard String(cString: ifa.ifa_name) == interface, let addr = ifa.ifa_addr,
-                  addr.pointee.sa_family == UInt8(AF_INET) else { continue }
-            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-            if getnameinfo(addr, socklen_t(addr.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
-                return String(cString: host)
+            guard let addr = ifa.ifa_addr else { continue }
+            let family = addr.pointee.sa_family
+            if family == UInt8(AF_LINK), let data = ifa.ifa_data {
+                let d = data.assumingMemoryBound(to: if_data.self).pointee
+                out[String(cString: ifa.ifa_name)] = ByteCounters(rx: UInt64(d.ifi_ibytes), tx: UInt64(d.ifi_obytes))
+            } else if family == UInt8(AF_INET), ip == nil, let interface, strcmp(ifa.ifa_name, interface) == 0 {
+                var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+                if getnameinfo(addr, socklen_t(addr.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
+                    ip = String(cString: host)
+                }
             }
         }
-        return nil
+        return (out, ip)
     }
 
     /// Only called on explicit user request.
@@ -291,15 +329,17 @@ final class NetworkSampler {
 // MARK: Battery
 
 enum BatterySampler {
-    static func sample() -> BatteryStats? {
+    /// `includeHealth: false` skips the AppleSmartBattery registry read (cycles, health, watts),
+    /// which the alerts don't need.
+    static func sample(includeHealth: Bool = true) -> BatteryStats? {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let list = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return nil }
         for src in list {
             guard let desc = IOPSGetPowerSourceDescription(info, src)?.takeUnretainedValue() as? [String: Any],
                   desc["Type"] as? String == "InternalBattery" else { continue }
-            let smart = ioProperties(matching: "AppleSmartBattery",
+            let smart = includeHealth ? ioProperties(matching: "AppleSmartBattery",
                                      keys: ["CycleCount", "DesignCapacity", "AppleRawMaxCapacity", "MaxCapacity",
-                                            "Voltage", "InstantAmperage", "Amperage"]).first
+                                            "Voltage", "InstantAmperage", "Amperage", "Temperature", "PowerTelemetryData"]).first : nil
             return BatteryParser.parse(ps: desc, smart: smart)
         }
         return nil

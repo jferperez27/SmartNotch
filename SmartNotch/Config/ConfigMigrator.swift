@@ -60,6 +60,22 @@ enum ConfigMigrator {
             new["version"] = 3
             return new
         },
+        // v4 replaces the tab list with a workspace of pages: each old tab becomes a page holding
+        // that panel at full width, in the same order, so the notch looks exactly as before.
+        3: { old in
+            var new = old
+            var slots = (new["slots"] as? [String: Any]) ?? [:]
+            if let tabs = slots.removeValue(forKey: "expandedTabs") as? [String] {
+                let pages = Workspace.legacyPages(tabs)
+                if let data = try? JSONEncoder().encode(Workspace(pages: pages)),
+                   let obj = try? JSONSerialization.jsonObject(with: data) {
+                    new["workspace"] = obj
+                }
+                new["slots"] = slots
+            }
+            new["version"] = 4
+            return new
+        },
     ]
 
     static func decode(_ data: Data) throws -> DisplayConfig {

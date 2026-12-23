@@ -268,15 +268,30 @@ enum GmailParse {
 
     /// A plain-text reply that Gmail threads under the original.
     static func replyMessage(to item: MailItem, body: String) -> String {
-        let to = item.replyTo?.nilIfEmpty ?? (item.fromName.isEmpty ? item.fromEmail : "\(encodeWord(item.fromName)) <\(item.fromEmail)>")
-        let subject = item.subject.lowercased().hasPrefix("re:") ? item.subject : "Re: \(item.subject)"
+        let sender = item.fromName.isEmpty ? item.fromEmail : "\(displayName(item.fromName)) <\(item.fromEmail)>"
+        let to = headerSafe(item.replyTo?.nilIfEmpty ?? sender)
+        let original = headerSafe(item.subject)
+        let subject = original.lowercased().hasPrefix("re:") ? original : "Re: \(original)"
         var lines = ["To: \(to)", "Subject: \(encodeWord(subject))"]
         if let mid = item.messageIDHeader {
-            lines.append("In-Reply-To: \(mid)")
-            lines.append("References: \([item.references, mid].compactMap { $0 }.joined(separator: " "))")
+            lines.append("In-Reply-To: \(headerSafe(mid))")
+            lines.append("References: \(headerSafe([item.references, mid].compactMap { $0 }.joined(separator: " ")))")
         }
         lines += ["MIME-Version: 1.0", "Content-Type: text/plain; charset=\"UTF-8\"", "Content-Transfer-Encoding: base64", ""]
         return lines.joined(separator: "\r\n") + "\r\n" + Data(body.utf8).base64EncodedString(options: [.lineLength76Characters, .endLineWithCarriageReturn, .endLineWithLineFeed])
+    }
+
+    /// One line, no control characters. The sender chose these values, and an encoded subject can decode
+    /// to a line break: copied into the reply as is, it could add headers of its own (a hidden Bcc).
+    static func headerSafe(_ s: String) -> String {
+        s.components(separatedBy: .controlCharacters.union(.newlines)).filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    /// A name in front of an address. Quoted when plain ASCII, so "Raman, Priya" isn't read as two people.
+    static func displayName(_ name: String) -> String {
+        let n = headerSafe(name)
+        guard n.allSatisfy(\.isASCII) else { return encodeWord(n) }
+        return "\"" + n.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }
 
     /// Header text that isn't plain ASCII goes out as one encoded word.

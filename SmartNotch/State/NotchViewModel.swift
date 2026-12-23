@@ -16,6 +16,15 @@ final class NotchViewModel: ObservableObject {
     @Published var content = NotchContentFactory.empty
     /// Accent color for the glow flourish (driven by album art).
     @Published var accentColor: Color = .white
+    /// The pointer is on the notch (as the state machine sees it, simulated hover included).
+    var isHovering: Bool { machine.isHoveringNow }
+    /// A severe-weather glow around the notch's outline (nil: none).
+    @Published var alertGlow: AlertGlow?
+
+    /// The open card paints its own sky, so the media glow stays out of it.
+    @Published var hidesAccentGlow = false
+    /// Light leaking out around the notch as a greeting opens (nil: none).
+    @Published var dawnGlow: Color?
 
     /// Set while the file shelf is enabled; nil means dropped files are refused.
     var fileDrop: FileDropHandler?
@@ -47,6 +56,9 @@ final class NotchViewModel: ObservableObject {
             onPhaseChange?(old, new)
         }
     }
+
+    /// See `NotchStateMachine.opensOnHover`.
+    func setOpensOnHover(_ on: Bool) { machine.opensOnHover = on }
 
     func setTiming(_ timing: HoverTiming) { machine.timing = timing }
 

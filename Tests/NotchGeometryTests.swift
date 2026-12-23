@@ -133,7 +133,14 @@ final class NotchLayoutTests: XCTestCase {
 
     func testExpandedHeightWithinBudget() {
         let l = NotchLayout(notch: CGSize(width: 185, height: 32))
-        XCTAssertLessThanOrEqual(l.bodySize(for: .expanded).height, 180)
+        XCTAssertLessThanOrEqual(l.bodySize(for: .expanded).height, 200)
+        // The tallest expanded body plus the dock still fits the fixed panel.
+        var tall = l
+        tall.expandedSize.height = PageHeight.extraTall.rawValue
+        tall.dockHeight = 34
+        let needed = tall.frameSize(for: .expanded).height + tall.accessoryHeight(for: .expanded)
+        XCTAssertLessThanOrEqual(needed, NotchWindowController.panelSize.height)
+        XCTAssertLessThanOrEqual(tall.frameSize(for: .expanded).width, NotchWindowController.panelSize.width)
     }
 
     func testAsymmetricWingsShiftBody() {

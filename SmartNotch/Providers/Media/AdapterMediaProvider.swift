@@ -3,7 +3,8 @@ import Combine
 
 /// Pure parser for the adapter's line-delimited JSON, kept separate so it can be fixture-tested.
 enum AdapterEvent: Equatable {
-    case nowPlaying(NowPlaying, pid: Int32?)
+    /// `artworkSame`: the artwork is the one sent last time (omitted to save re-encoding it).
+    case nowPlaying(NowPlaying, pid: Int32?, artworkSame: Bool)
     case empty
     case error(String)
 }
@@ -29,7 +30,8 @@ enum AdapterParser {
                             referenceDate: ts, rate: rate,
                             state: playing ? .playing : .paused,
                             sourceBundleID: nil)
-        return .nowPlaying(np, pid: (obj["pid"] as? NSNumber)?.int32Value)
+        return .nowPlaying(np, pid: (obj["pid"] as? NSNumber)?.int32Value,
+                           artworkSame: (obj["artworkSame"] as? NSNumber)?.boolValue ?? false)
     }
 }
 
@@ -40,6 +42,10 @@ enum AdapterParser {
 final class AdapterMediaProvider: MediaProvider {
     private let subject = CurrentValueSubject<NowPlaying?, Never>(nil)
     private var process: Process?
+    /// The running helper's stdin: playback commands go here instead of starting a process each.
+    private var commands: FileHandle?
+    /// Artwork from the last message that carried it (later ones may say it's unchanged).
+    private var lastArtwork: Data?
     private var isStopping = false
     /// Called if the adapter can't run, so a fallback can take over.
     var onFailure: (() -> Void)?
@@ -81,9 +87,11 @@ final class AdapterMediaProvider: MediaProvider {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
         p.arguments = ["-e", Self.perlLoader, lib, "adapter_stream"]
-        let out = Pipe()
+        let out = Pipe(), input = Pipe()
         p.standardOutput = out
+        p.standardInput = input   // also how the helper knows we're gone: EOF ends it
         p.standardError = FileHandle.nullDevice
+        lastArtwork = nil
 
         let buffer = LineBuffer()
         out.fileHandleForReading.readabilityHandler = { [weak self] handle in
@@ -100,6 +108,7 @@ final class AdapterMediaProvider: MediaProvider {
         do {
             try p.run()
             process = p
+            commands = input.fileHandleForWriting
         } catch {
             onFailure?()
         }
@@ -115,6 +124,8 @@ final class AdapterMediaProvider: MediaProvider {
         isStopping = true
         restartTask?.cancel(); restartTask = nil
         process?.standardOutput.flatMap { ($0 as? Pipe)?.fileHandleForReading.readabilityHandler = nil }
+        try? commands?.close()
+        commands = nil
         process?.terminate()
         process = nil
     }
@@ -122,6 +133,8 @@ final class AdapterMediaProvider: MediaProvider {
     private func processExited() {
         guard !isStopping else { return }
         process = nil
+        try? commands?.close()
+        commands = nil
         switch policy.processExited(ranFor: Date().timeIntervalSince(startedAt), receivedData: hasReceivedData) {
         case .restart(let delay):
             // Keep showing the last track through a brief restart instead of flashing "nothing playing".
@@ -143,8 +156,9 @@ final class AdapterMediaProvider: MediaProvider {
         case .empty:
             markData()
             subject.send(nil)
-        case .nowPlaying(var np, let pid):
+        case .nowPlaying(var np, let pid, let artworkSame):
             markData()
+            if artworkSame { np.artworkData = lastArtwork } else { lastArtwork = np.artworkData }
             if let pid { np.sourceBundleID = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier }
             subject.send(np)
         }
@@ -157,6 +171,19 @@ final class AdapterMediaProvider: MediaProvider {
     }
 
     func send(_ command: MediaCommand) {
+        if let commands, process != nil {
+            let line: String
+            switch command {
+            case .play: line = "c 0"
+            case .pause: line = "c 1"
+            case .togglePlayPause: line = "c 2"
+            case .next: line = "c 4"
+            case .previous: line = "c 5"
+            case .seek(let t): line = "s \(t)"
+            }
+            // SIGPIPE is ignored app-wide, so a helper that just died makes this throw, not crash.
+            if (try? commands.write(contentsOf: Data((line + "\n").utf8))) != nil { return }
+        }
         guard let lib = Self.libraryPath else { return }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/perl")

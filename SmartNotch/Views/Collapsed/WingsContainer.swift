@@ -17,12 +17,14 @@ struct WingsContainer: View {
                 HStack(spacing: 0) {
                     // Content hugs the outer edges, so a widened (symmetric) wing reads as intentional
                     // space around the notch rather than a gap.
-                    WingWidgetView(kind: left, env: env)
+                    WingWidgetView(kind: left, env: env, side: .left)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.leading, Self.edgeInset)
                         .frame(width: layout.leftWing)
                     Spacer(minLength: layout.notch.width)
-                    WingWidgetView(kind: right, env: env)
+                    WingWidgetView(kind: right, env: env, side: .right,
+                                   rotationOffset: WingPlanner.rotationOffset(rightWing: true, bothRotating: left == .rotating && right == .rotating,
+                                                                              count: env.rotationItems.count))
                         .frame(maxWidth: .infinity, alignment: .trailing)
                         .padding(.trailing, Self.edgeInset)
                         .frame(width: layout.rightWing)

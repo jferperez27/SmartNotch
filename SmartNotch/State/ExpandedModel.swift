@@ -1,44 +1,52 @@
 import SwiftUI
 
-enum ExpandedTab: String, Codable, CaseIterable, Identifiable {
-    case nowPlaying, stats, agents, messages, mail, shelf, calendar, timer, mirror
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .nowPlaying: return "Now Playing"
-        case .stats: return "Stats"
-        case .shelf: return "Shelf"
-        case .calendar: return "Calendar"
-        case .timer: return "Timer"
-        case .mirror: return "Mirror"
-        case .agents: return "Agents"
-        case .messages: return "Messages"
-        case .mail: return "Gmail"
-        }
-    }
-    var symbol: String {
-        switch self {
-        case .nowPlaying: return "music.note"
-        case .stats: return "chart.xyaxis.line"
-        case .shelf: return "tray.full"
-        case .calendar: return "calendar"
-        case .timer: return "timer"
-        case .mirror: return "camera"
-        case .agents: return "sparkles"
-        case .messages: return "message.fill"
-        case .mail: return "envelope.fill"
-        }
-    }
-
-    /// Conversations and mail need room for a list plus a reply box, so their notch opens taller.
-    var wantsTallLayout: Bool { self == .messages || self == .mail }
-}
-
-/// Tab list and selection for the expanded view, shared by every display.
+/// The workspace pages the expanded notch can show right now (unavailable widgets already
+/// filtered out) and which one is selected. Shared by every display.
 @MainActor
 final class ExpandedModel: ObservableObject {
-    @Published var tabs: [ExpandedTab] = [.nowPlaying, .stats]
-    @Published var selected: ExpandedTab = .nowPlaying
-    var currentTab: ExpandedTab { tabs.contains(selected) ? selected : (tabs.first ?? .nowPlaying) }
+    @Published private(set) var pages: [WorkspacePage] = WidgetCatalog.visiblePages(DisplayConfig())
+    @Published var selectedPageID: String = ""
+    /// An alert's own card, shown instead of the selected page while set.
+    @Published var card: NotchCard? {
+        didSet { if case .weather = card {} else if weatherView != .summary { weatherView = .summary } }
+    }
+    /// What the weather card shows: what to do, the large radar, or the official text.
+    enum WeatherView { case summary, radar, text }
+    @Published var weatherView: WeatherView = .summary
+
+    var currentPage: WorkspacePage? { pages.first { $0.id == selectedPageID } ?? pages.first }
+
+    func setPages(_ new: [WorkspacePage]) {
+        if new != pages { pages = new }
+        if !pages.contains(where: { $0.id == selectedPageID }), let first = pages.first { selectedPageID = first.id }
+    }
+
+    func select(_ pageID: String) {
+        if card != nil, pages.contains(where: { $0.id == pageID }) { card = nil }
+        guard pageID != selectedPageID, pages.contains(where: { $0.id == pageID }) else { return }
+        selectedPageID = pageID
+    }
+
+    /// Whether any visible page shows `widget`.
+    func contains(_ widget: WidgetID) -> Bool { pages.contains { $0.contains(widget) } }
+
+    /// Selects the first page showing `widget`; false if none does.
+    @discardableResult
+    func show(_ widget: WidgetID) -> Bool {
+        if currentPage?.contains(widget) == true { return true }
+        guard let page = pages.first(where: { $0.contains(widget) }) else { return false }
+        selectedPageID = page.id
+        return true
+    }
+
+    /// Selects the page showing `widget` at full width (a tile's own page); false if there is none.
+    @discardableResult
+    func openFull(_ widget: WidgetID) -> Bool {
+        guard let page = pages.first(where: { $0.items.contains { $0.widget == widget && $0.size == .full } }) else { return false }
+        select(page.id)
+        return true
+    }
+
+    var currentHeight: PageHeight { card != nil ? (weatherView == .radar ? .radar : .tall) : WidgetCatalog.height(currentPage) }
+    var currentTakesKeyboard: Bool { card == nil && WidgetCatalog.takesKeyboard(currentPage) }
 }

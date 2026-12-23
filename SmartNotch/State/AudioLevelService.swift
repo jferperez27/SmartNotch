@@ -5,7 +5,10 @@ import Combine
 /// on screen. Capture runs only while active, so it costs nothing otherwise.
 @MainActor
 final class AudioLevelService: ObservableObject {
-    @Published private(set) var levels: [Float] = []
+    /// Not `@Published`: 30 updates a second go straight to the bars' layers (`levelUpdates`), not
+    /// through SwiftUI, which would render the whole notch for each.
+    private(set) var levels: [Float] = [] { didSet { levelUpdates.send(levels) } }
+    let levelUpdates = PassthroughSubject<[Float], Never>()
     /// True while real capture is actually running (so the UI knows to use real levels).
     @Published private(set) var isActive = false
 

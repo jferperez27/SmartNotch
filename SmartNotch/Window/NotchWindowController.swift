@@ -5,7 +5,9 @@ import SwiftUI
 @MainActor
 final class NotchWindowController {
     /// Fixed canvas; the SwiftUI shape animates inside it so the window never resizes.
-    static let panelSize = CGSize(width: 680, height: 256)
+    static let panelSize = CGSize(width: 880, height: 500)
+    /// The part Settings' preview shows (it never opens the radar).
+    static let previewHeight: CGFloat = 290
     /// Extra reach around the shape that still counts as "on the notch".
     static let hotSlack: CGFloat = 4
 
@@ -13,11 +15,18 @@ final class NotchWindowController {
     let panel: NotchPanel
     let viewModel: NotchViewModel
     private let tracker = HoverTracker()
+    /// The pointer entered (true) or left (false) the notch.
+    var onHoverChanged: ((Bool) -> Void)?
+    /// The pointer moved onto or off the lyrics strip under the notch.
+    var onStripHoverChanged: ((Bool) -> Void)?
+    var onPhaseChanged: ((_ old: NotchPhase, _ new: NotchPhase) -> Void)?
     private(set) var metrics: NotchMetrics
     var hapticsEnabled = true
     /// When true, dragging files over the notch expands it so they can be dropped on the shelf.
     var fileDragEnabled = false
     private var keyObserver: NSObjectProtocol?
+    /// Builds the right-click menu; nil = no menu.
+    var contextMenu: (() -> NSMenu)?
 
     init(metrics: NotchMetrics, content: NotchContentFactory, timing: HoverTiming) {
         self.metrics = metrics
@@ -31,6 +40,7 @@ final class NotchWindowController {
         host.frame = CGRect(origin: .zero, size: Self.panelSize)
         host.autoresizingMask = [.width, .height]
         panel.contentView = host
+        host.onRightClick = { [weak self] event, view in self?.showContextMenu(event, in: view) }
 
         viewModel.onPhaseChange = { [weak self] old, new in
             guard let self else { return }
@@ -39,6 +49,7 @@ final class NotchWindowController {
             }
             if old == .expanded, new != .expanded { releaseKeyboardAfterCollapse() }
             tracker.evaluate()
+            onPhaseChanged?(old, new)
         }
         keyObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.viewModel.send(.setHeld(false)) }
@@ -46,15 +57,18 @@ final class NotchWindowController {
         tracker.hotRect = { [weak self] in self?.currentHotRect() ?? .zero }
         tracker.onInsideChanged = { [weak self] inside in
             guard let self else { return }
-            // Only capture clicks while the cursor is on the shape.
+            // Only capture clicks while the cursor is on the shape. The strip under it never does.
             panel.ignoresMouseEvents = !inside
             viewModel.send(inside ? .hoverEntered : .hoverExited)
+            onHoverChanged?(inside)
             if inside, fileDragEnabled, Self.isDraggingFiles() {
                 viewModel.fileDrop?.targeted(true)
                 viewModel.send(.click)
             }
         }
         tracker.onClick = { [weak self] in self?.viewModel.send(.click) }
+        tracker.secondaryRect = { [weak self] in self?.lyricsStripRect() ?? .null }
+        tracker.onSecondaryChanged = { [weak self] inside in self?.onStripHoverChanged?(inside) }
 
         panel.orderFrontRegardless()
         tracker.start()
@@ -93,6 +107,15 @@ final class NotchWindowController {
         panel.sharingType = on ? .none : .readOnly
     }
 
+    /// Holds the notch open while its menu is up (menu tracking is modal, so this returns after it closes).
+    private func showContextMenu(_ event: NSEvent, in view: NSView) {
+        guard let menu = contextMenu?() else { return }
+        viewModel.send(.setHeld(true))
+        NSMenu.popUpContextMenu(menu, with: event, for: view)
+        viewModel.send(.setHeld(false))
+        tracker.evaluate()
+    }
+
     /// Typing in the notch makes the panel key; once it has closed, the keyboard goes back.
     private func releaseKeyboardAfterCollapse() {
         guard panel.isKeyWindow else { return }
@@ -118,6 +141,17 @@ final class NotchWindowController {
     static func isDraggingFiles() -> Bool {
         NSEvent.pressedMouseButtons & 1 != 0
             && NSPasteboard(name: .drag).canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
+    }
+
+    /// The strip under the collapsed notch (lyrics), in screen coordinates; null when
+    /// there's none.
+    private func lyricsStripRect() -> CGRect {
+        let layout = viewModel.layout
+        guard viewModel.phase == .wings, layout.lyricsStrip > 0 else { return .null }
+        let body = layout.bodyRect(for: .wings, metrics: metrics)
+        let gap = layout.lyricsStyle == .pill ? NotchLayout.lyricsPillGap : 0
+        let width = layout.lyricsMaxWidth + 2 * NotchLayout.lyricsTabFlare
+        return CGRect(x: body.midX - width / 2, y: body.minY - gap - layout.lyricsStrip, width: width, height: layout.lyricsStrip)
     }
 
     private func currentHotRect() -> CGRect {

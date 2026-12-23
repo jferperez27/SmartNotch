@@ -55,6 +55,9 @@ enum NotchEvent: Equatable {
     case liveActivityChanged(Bool)
     /// Peek without hover (e.g. a track-change toast), then fall back.
     case transientPeek(duration: TimeInterval)
+    /// Open fully without hover (a ⌘ tap on a greeting), then fall back. Hovering keeps it open until
+    /// the pointer leaves, like a normal expand.
+    case transientExpand(duration: TimeInterval)
     /// Debug / settings preview: jump straight to a phase.
     case forcePhase(NotchPhase)
     case collapseNow
@@ -83,6 +86,9 @@ struct NotchStateMachine: Equatable {
     /// Held open while typing: like a pin, but not shown on the lock button and released on its own.
     private(set) var isHeld = false
     private var staysOpen: Bool { isPinned || isHeld }
+    /// Something is waiting to be opened (a greeting): hovering goes straight to it after the
+    /// short dwell, skipping the peek, even when hovering normally only peeks.
+    var opensOnHover = false
     var timing: HoverTiming
 
     init(timing: HoverTiming = HoverTiming()) { self.timing = timing }
@@ -104,6 +110,10 @@ struct NotchStateMachine: Equatable {
                     fx.append(.schedule(.expandDwell, after: max(0.05, timing.expandDwell - timing.peekDwell)))
                 }
             case .idle, .wings:
+                if opensOnHover {
+                    fx.append(.schedule(.expandDwell, after: timing.peekDwell))
+                    return fx
+                }
                 if timing.peekEnabled { fx.append(.schedule(.peekDwell, after: timing.peekDwell)) }
                 if timing.hoverExpands { fx.append(.schedule(.expandDwell, after: timing.expandDwell)) }
             }
@@ -130,7 +140,7 @@ struct NotchStateMachine: Equatable {
             case .peekDwell:
                 if isHovering, phase < .peek { phase = .peek }
             case .expandDwell:
-                if isHovering, timing.hoverExpands, phase < .expanded { phase = .expanded }
+                if isHovering, timing.hoverExpands || opensOnHover, phase < .expanded { phase = .expanded }
             case .collapse, .transientPeekEnd:
                 if !isHovering, !staysOpen, phase > restPhase { phase = restPhase }
             }
@@ -145,6 +155,12 @@ struct NotchStateMachine: Equatable {
             guard phase < .peek else { return [] }
             phase = .peek
             return [.schedule(.transientPeekEnd, after: duration)]
+
+        case .transientExpand(let duration):
+            guard phase < .expanded else { return [] }
+            phase = .expanded
+            // An open-ended expand (a tornado warning) stays until the pointer has come and gone.
+            return isHovering || !duration.isFinite ? [] : [.schedule(.transientPeekEnd, after: duration)]
 
         case .forcePhase(let target):
             phase = target

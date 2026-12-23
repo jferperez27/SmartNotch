@@ -15,6 +15,24 @@ struct Lyrics: Equatable {
     var isSynced: Bool { !synced.isEmpty }
     var isEmpty: Bool { synced.isEmpty && plain.isEmpty && !instrumental }
 
+    /// Lines switch this much early: by the time one has animated in and been noticed, it's being sung.
+    var lead: TimeInterval {
+        return 0.25
+    }
+
+    /// Index of the line to show at `date`, or nil before the first.
+    func lineIndex(for np: NowPlaying, at date: Date) -> Int? { lineIndex(at: np.elapsed(at: date) + lead) }
+
+    /// The moments from `now` on when the current line changes, `now` first, so a view can redraw
+    /// exactly then instead of polling (which shows lines up to a poll late).
+    func lineChanges(for np: NowPlaying, from now: Date) -> [Date] {
+        guard np.isPlaying else { return [now] }
+        let position = np.elapsed(at: now) + lead
+        let rate = np.rate > 0 ? np.rate : 1
+        // A hair late, so the line's own start time has definitely been reached when it's looked up.
+        return [now] + synced.filter { $0.time > position }.map { now.addingTimeInterval(($0.time - position) / rate + 0.005) }
+    }
+
     /// Index of the line being sung at `time`, or nil before the first line starts.
     func lineIndex(at time: TimeInterval) -> Int? {
         guard let first = synced.first, time >= first.time else { return nil }

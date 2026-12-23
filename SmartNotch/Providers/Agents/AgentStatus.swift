@@ -1,5 +1,52 @@
 import Foundation
 
+/// Who makes the agent, for its mark and accent color. Written as `provider` in the agent file;
+/// several spellings are accepted (`codex` → openai, `gemini`/`antigravity` → google), and when it's
+/// missing it's guessed from the agent's name or id.
+enum AgentProvider: String, Codable, CaseIterable, Equatable {
+    case claude, openai, google, cursor, other
+
+    /// Parses a provider name loosely ("Claude Code", "codex", "Antigravity"). Nil if unknown.
+    init?(alias: String) {
+        let k = alias.lowercased().trimmingCharacters(in: .whitespaces)
+        guard !k.isEmpty else { return nil }
+        if let exact = AgentProvider(rawValue: k) { self = exact; return }
+        guard let found = Self.match(k) else { return nil }
+        self = found
+    }
+
+    /// Best guess from free text (an agent's name or id); `.other` when nothing matches.
+    static func guess(name: String?, id: String?) -> AgentProvider {
+        for text in [name, id].compactMap({ $0?.lowercased() }) {
+            if let p = match(text) { return p }
+        }
+        return .other
+    }
+
+    private static let keywords: [(AgentProvider, [String])] = [
+        (.claude, ["claude", "anthropic"]),
+        (.openai, ["codex", "openai", "chatgpt", "gpt-", "gpt "]),
+        (.google, ["gemini", "antigravity", "google", "jules"]),
+        (.cursor, ["cursor"]),
+    ]
+
+    private static func match(_ text: String) -> AgentProvider? {
+        let padded = text + " "
+        return keywords.first { _, words in words.contains { padded.contains($0) } }?.0
+    }
+
+    /// Short name for alerts ("Claude finished").
+    var displayName: String {
+        switch self {
+        case .claude: return "Claude"
+        case .openai: return "Codex"
+        case .google: return "Google"
+        case .cursor: return "Cursor"
+        case .other: return "Agent"
+        }
+    }
+}
+
 /// One agent's progress, as written to `~/Library/Application Support/SmartNotch/Agents/<id>.json`.
 /// Any tool can report by writing this file (or via `smartnotch agent …`); Claude Code reports
 /// through hooks (`smartnotch agent hook`). Unknown keys are ignored, missing ones defaulted.
@@ -10,6 +57,8 @@ struct AgentStatus: Codable, Equatable, Identifiable {
 
     var id: String
     var name: String = "Agent"
+    /// Who makes it (nil: guess from the name/id, see `resolvedProvider`).
+    var provider: AgentProvider?
     /// What it's working on (for Claude Code: the latest prompt).
     var title: String?
     /// Usually the working directory's name.
@@ -24,18 +73,48 @@ struct AgentStatus: Codable, Equatable, Identifiable {
     var total: Int?
     /// Tool calls / steps taken in the current task.
     var steps: Int = 0
+    /// Between steps, working out what to do next (Claude Code: after a prompt or a tool call).
+    var thinking: Bool = false
+    /// The agent's latest reasoning or narration, one short paragraph (Claude Code: read from the
+    /// session transcript).
+    var thought: String?
+    /// Earlier steps of the current task, oldest first (the current one is `detail`).
+    var history: [String] = []
+    /// Bundle id of the app it runs in (Terminal, an editor, Claude…), for the Open button.
+    var app: String?
     var startedAt: Date = Date()
     var updatedAt: Date = Date()
 
     enum CodingKeys: String, CodingKey {
-        case id, name, title, project, detail, progress, completed, total, steps, startedAt, updatedAt
+        case id, name, provider, title, project, detail, progress, completed, total, steps, history, thinking, thought, app, startedAt, updatedAt
         case state = "status"
     }
 
-    init(id: String, name: String = "Agent", title: String? = nil, project: String? = nil, state: State = .running,
+    /// How many earlier steps are kept.
+    static let historyLimit = 4
+
+    /// The provider to show: the explicit one, else a guess from the name or id.
+    var resolvedProvider: AgentProvider { provider ?? AgentProvider.guess(name: name, id: id) }
+
+    /// Sets the current step, moving the previous one into `history` (skipping repeats and
+    /// placeholders like "Thinking…").
+    mutating func record(step: String) {
+        guard step != detail else { return }
+        if let d = detail, !d.isEmpty, !Self.placeholders.contains(d), history.last != d {
+            history.append(d)
+            if history.count > Self.historyLimit { history.removeFirst(history.count - Self.historyLimit) }
+        }
+        detail = step
+    }
+
+    private static let placeholders: Set<String> = ["Thinking…", "Finished", "Failed", "Waiting for you"]
+
+    init(id: String, name: String = "Agent", provider: AgentProvider? = nil, title: String? = nil, project: String? = nil, state: State = .running,
          detail: String? = nil, progress: Double? = nil, completed: Int? = nil, total: Int? = nil, steps: Int = 0,
+         history: [String] = [], thinking: Bool = false, thought: String? = nil, app: String? = nil,
          startedAt: Date = Date(), updatedAt: Date = Date()) {
-        self.id = id; self.name = name; self.title = title; self.project = project; self.state = state
+        self.thinking = thinking; self.thought = thought; self.app = app
+        self.id = id; self.name = name; self.provider = provider; self.history = history; self.title = title; self.project = project; self.state = state
         self.detail = detail; self.progress = progress; self.completed = completed; self.total = total
         self.steps = steps; self.startedAt = startedAt; self.updatedAt = updatedAt
     }
@@ -44,6 +123,8 @@ struct AgentStatus: Codable, Equatable, Identifiable {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? "Agent"
+        // Lenient: any spelling we recognize, else guessed later (never fails the whole file).
+        provider = (try? c.decodeIfPresent(String.self, forKey: .provider)).flatMap { $0 }.flatMap(AgentProvider.init(alias:))
         title = try c.decodeIfPresent(String.self, forKey: .title)
         project = try c.decodeIfPresent(String.self, forKey: .project)
         state = (try? c.decodeIfPresent(State.self, forKey: .state)) ?? .running
@@ -52,6 +133,10 @@ struct AgentStatus: Codable, Equatable, Identifiable {
         completed = try c.decodeIfPresent(Int.self, forKey: .completed)
         total = try c.decodeIfPresent(Int.self, forKey: .total)
         steps = try c.decodeIfPresent(Int.self, forKey: .steps) ?? 0
+        history = (try? c.decodeIfPresent([String].self, forKey: .history)) ?? []
+        thinking = (try? c.decodeIfPresent(Bool.self, forKey: .thinking)) ?? false
+        thought = try? c.decodeIfPresent(String.self, forKey: .thought)
+        app = try? c.decodeIfPresent(String.self, forKey: .app)
         startedAt = try c.decodeIfPresent(Date.self, forKey: .startedAt) ?? Date()
         updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? startedAt
     }
@@ -94,19 +179,37 @@ enum AgentLogic {
         }
     }
 
+    private static func rank(_ a: AgentStatus, now: Date) -> Int {
+        switch displayState(a, now: now) {
+        case .waiting: return 0
+        case .running: return 1
+        case .failed: return 2
+        case .stale: return 3
+        case .done: return 4
+        }
+    }
+
     /// Needs-you first, then working, then finished; newest first within each group.
     static func visible(_ agents: [AgentStatus], now: Date) -> [AgentStatus] {
-        func rank(_ a: AgentStatus) -> Int {
-            switch displayState(a, now: now) {
-            case .waiting: return 0
-            case .running: return 1
-            case .failed: return 2
-            case .stale: return 3
-            case .done: return 4
-            }
+        agents.filter { isVisible($0, now: now) }.sorted {
+            let (a, b) = (rank($0, now: now), rank($1, now: now))
+            return a != b ? a < b : $0.updatedAt > $1.updatedAt
         }
-        return agents.filter { isVisible($0, now: now) }
-            .sorted { rank($0) != rank($1) ? rank($0) < rank($1) : $0.updatedAt > $1.updatedAt }
+    }
+
+    /// The same groups for the Agents page's list, but in the order tasks started: rows you click
+    /// mustn't trade places every time an agent takes a step.
+    static func listed(_ agents: [AgentStatus], now: Date) -> [AgentStatus] {
+        agents.filter { isVisible($0, now: now) }.sorted {
+            let (a, b) = (rank($0, now: now), rank($1, now: now))
+            if a != b { return a < b }
+            return $0.startedAt != $1.startedAt ? $0.startedAt > $1.startedAt : $0.id < $1.id
+        }
+    }
+
+    /// The agent the page shows: the one you clicked while it's still listed, else the first.
+    static func selected(_ picked: String?, in list: [AgentStatus]) -> AgentStatus? {
+        list.first { $0.id == picked } ?? list.first
     }
 
     struct Summary: Equatable { var running = 0, waiting = 0, finished = 0 }

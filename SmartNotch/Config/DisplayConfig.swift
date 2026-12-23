@@ -10,7 +10,7 @@ extension KeyedDecodingContainer {
 
 /// Everything the user can configure, persisted as versioned JSON.
 struct DisplayConfig: Codable, Equatable {
-    static let currentVersion = 3
+    static let currentVersion = 4
 
     var version = DisplayConfig.currentVersion
     var preset: Preset = .ambient
@@ -18,6 +18,8 @@ struct DisplayConfig: Codable, Equatable {
     var rules = Rules()
     var behavior = Behavior()
     var extras = Extras()
+    /// Pages of widget tiles shown when the notch expands.
+    var workspace = Workspace.default
     /// Per-display on/off, keyed by display UUID. Missing = enabled.
     var displays: [String: Bool] = [:]
     /// The first-launch welcome/setup flow has been completed (or skipped).
@@ -44,26 +46,23 @@ struct DisplayConfig: Codable, Equatable {
         }
     }
 
+    /// The collapsed placements: beside the camera (wings) and on hover (peek). What the notch
+    /// shows once expanded is the `workspace`.
     struct Slots: Codable, Equatable {
         var leftWing: WidgetKind = .nowPlayingArt
         var rightWing: WidgetKind = .visualizer
         /// What the notch shows on hover (before expanding).
         var peek: WidgetKind = .nowPlayingTitle
-        var expandedTabs: [ExpandedTab] = Slots.defaultTabs
-
-        /// Tabs of features that are switched off are hidden automatically, so listing them all is safe.
-        static let defaultTabs: [ExpandedTab] = [.nowPlaying, .stats, .agents, .messages, .mail, .shelf, .calendar, .timer, .mirror]
 
         init() {}
-        init(left: WidgetKind, right: WidgetKind, peek: WidgetKind, tabs: [ExpandedTab]) {
-            leftWing = left; rightWing = right; self.peek = peek; expandedTabs = tabs
+        init(left: WidgetKind, right: WidgetKind, peek: WidgetKind) {
+            leftWing = left; rightWing = right; self.peek = peek
         }
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: CodingKeys.self)
             leftWing = try c.value(.leftWing, .nowPlayingArt)
             rightWing = try c.value(.rightWing, .visualizer)
             peek = try c.value(.peek, .nowPlayingTitle)
-            expandedTabs = try c.value(.expandedTabs, Slots.defaultTabs)
         }
     }
 
@@ -160,8 +159,24 @@ struct DisplayConfig: Codable, Equatable {
     struct Extras: Codable, Equatable {
         var shelf = true
         var calendar = false
+        /// With the calendar on: peek `meetingLeadMinutes` before each meeting, with a Join button.
+        var meetingAlert = true
+        var meetingLeadMinutes = 5
         var timer = true
         var chargingActivity = true
+        /// Alert when the battery drops past each of `lowBatteryLevels` (percent), once per level.
+        var lowBatteryActivity = true
+        /// Battery percentage next to the clock in the expanded notch's header.
+        var headerBattery = true
+        var lowBatteryLevels: [Int] = LowBatteryTracker.defaultLevels
+        /// "Mac is throttling" when it gets too hot.
+        var thermalActivity = true
+        /// "Memory pressure high", naming the app using the most.
+        var memoryPressureActivity = true
+        /// Wi-Fi dropping or reconnecting.
+        var wifiActivity = true
+        /// A VPN connecting or disconnecting.
+        var vpnActivity = true
         var bluetoothActivity = false
         var focusActivity = false
         var volumeActivity = true
@@ -170,6 +185,34 @@ struct DisplayConfig: Codable, Equatable {
         /// Symbol for the market widget (Yahoo-style: MGC=F = Micro Gold futures, AAPL, ^GSPC…).
         var marketSymbol = "MGC=F"
         var mirror = false
+        /// Weather: conditions for the morning card plus the alerts below. Needs a location.
+        var weather = false
+        var weatherLocationMode: WeatherLocationMode = .automatic
+        /// The typed city / ZIP, geocoded and rounded (used when `weatherLocationMode == .place`).
+        var weatherPlace: SavedPlace?
+        /// Official severe-weather alerts (US: National Weather Service).
+        var severeWeatherAlerts = true
+        /// Play a sound for tornado warnings and extreme alerts.
+        var severeWeatherSound = true
+        /// Warnings open the notch onto their details with a glow around it (tornado: until seen).
+        var severeWeatherTakeover = true
+        /// Also list watches and advisories (expanded view only, no peek).
+        var weatherAdvisories = false
+        /// "Rain starting in ~15 min".
+        var rainSoonAlert = true
+        /// The morning card: on the first unlock of the day after being away a while.
+        var morningCard = true
+        /// The day starts at this hour (before it, it still counts as yesterday).
+        var dayStartHour = 5
+        /// Hours the Mac must have been asleep or locked for the morning card.
+        var morningMinAwayHours: Double = 4
+        /// Don't show the morning card after noon.
+        var morningOffAfterNoon = false
+        /// Reminders due today on the morning card (asks for Reminders access when turned on).
+        var morningReminders = false
+        /// A smaller card after being away during the day: what you missed and what's next.
+        var welcomeBack = true
+        var welcomeBackMinutes = 45
         /// Show AI agents' progress (Claude Code via hooks, or anything using `smartnotch agent`).
         var agents = true
         /// Flash the wings when an agent finishes, fails, or needs you.
@@ -202,8 +245,17 @@ struct DisplayConfig: Codable, Equatable {
             let c = try d.container(keyedBy: CodingKeys.self)
             shelf = try c.value(.shelf, true)
             calendar = try c.value(.calendar, false)
+            meetingAlert = try c.value(.meetingAlert, true)
+            meetingLeadMinutes = try c.value(.meetingLeadMinutes, 5)
             timer = try c.value(.timer, true)
             chargingActivity = try c.value(.chargingActivity, true)
+            lowBatteryActivity = try c.value(.lowBatteryActivity, true)
+            headerBattery = try c.value(.headerBattery, true)
+            lowBatteryLevels = try c.value(.lowBatteryLevels, LowBatteryTracker.defaultLevels)
+            thermalActivity = try c.value(.thermalActivity, true)
+            memoryPressureActivity = try c.value(.memoryPressureActivity, true)
+            wifiActivity = try c.value(.wifiActivity, true)
+            vpnActivity = try c.value(.vpnActivity, true)
             bluetoothActivity = try c.value(.bluetoothActivity, false)
             focusActivity = try c.value(.focusActivity, false)
             volumeActivity = try c.value(.volumeActivity, true)
@@ -211,6 +263,21 @@ struct DisplayConfig: Codable, Equatable {
             market = try c.value(.market, false)
             marketSymbol = try c.value(.marketSymbol, "MGC=F")
             mirror = try c.value(.mirror, false)
+            weather = try c.value(.weather, false)
+            weatherLocationMode = try c.value(.weatherLocationMode, .automatic)
+            weatherPlace = try c.decodeIfPresent(SavedPlace.self, forKey: .weatherPlace)
+            severeWeatherAlerts = try c.value(.severeWeatherAlerts, true)
+            severeWeatherSound = try c.value(.severeWeatherSound, true)
+            severeWeatherTakeover = try c.value(.severeWeatherTakeover, true)
+            weatherAdvisories = try c.value(.weatherAdvisories, false)
+            rainSoonAlert = try c.value(.rainSoonAlert, true)
+            morningCard = try c.value(.morningCard, true)
+            dayStartHour = try c.value(.dayStartHour, 5)
+            morningMinAwayHours = try c.value(.morningMinAwayHours, 4)
+            morningOffAfterNoon = try c.value(.morningOffAfterNoon, false)
+            morningReminders = try c.value(.morningReminders, false)
+            welcomeBack = try c.value(.welcomeBack, true)
+            welcomeBackMinutes = try c.value(.welcomeBackMinutes, 45)
             agents = try c.value(.agents, true)
             agentAlerts = try c.value(.agentAlerts, true)
             agentsInRotation = try c.value(.agentsInRotation, true)
@@ -237,6 +304,7 @@ struct DisplayConfig: Codable, Equatable {
         rules = try c.value(.rules, Rules())
         behavior = try c.value(.behavior, Behavior())
         extras = try c.value(.extras, Extras())
+        workspace = try c.value(.workspace, Workspace.default)
         displays = try c.value(.displays, [:])
         onboarded = try c.value(.onboarded, false)
     }
@@ -246,20 +314,20 @@ struct DisplayConfig: Codable, Equatable {
     static func slots(for preset: Preset) -> (Slots, Rules)? {
         switch preset {
         case .ambient:
-            return (Slots(left: .nowPlayingArt, right: .visualizer, peek: .nowPlayingTitle, tabs: Slots.defaultTabs),
+            return (Slots(left: .nowPlayingArt, right: .visualizer, peek: .nowPlayingTitle),
                     Rules(wingsOnlyWhilePlaying: true))
         case .monitor:
-            return (Slots(left: .cpu, right: .network, peek: .nowPlayingTitle, tabs: [.stats, .nowPlaying, .agents, .messages, .mail, .shelf, .calendar, .timer]),
+            return (Slots(left: .cpu, right: .network, peek: .nowPlayingTitle),
                     Rules(wingsOnlyWhilePlaying: false))
         case .minimal:
-            return (Slots(left: .none, right: .none, peek: .nowPlayingTitle, tabs: Slots.defaultTabs),
+            return (Slots(left: .none, right: .none, peek: .nowPlayingTitle),
                     Rules(wingsOnlyWhilePlaying: false))
         case .custom:
             return nil
         }
     }
 
-    /// Applies a preset's slots and wing rule, keeping behavior, displays and the other rules.
+    /// Applies a preset's slots and wing rule, keeping the workspace, behavior, displays and the other rules.
     func applying(preset new: Preset) -> DisplayConfig {
         var out = self
         out.preset = new

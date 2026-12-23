@@ -24,11 +24,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(action("Customize Notch…", #selector(openEditor)))
         menu.addItem(action("Settings…", #selector(openSettings), key: ","))
         menu.addItem(action("Welcome & Setup…", #selector(openWelcome)))
-        menu.addItem(.separator())
-        if let item = context.updates.available {
-            menu.addItem(action("Download SmartNotch \(item.version)…", #selector(downloadUpdate)))
-        } else {
-            menu.addItem(action("Check for Updates…", #selector(checkUpdates)))
+        if context.updates.isSupported {
+            menu.addItem(.separator())
+            if let item = context.updates.available {
+                menu.addItem(action("Update to SmartNotch \(item.version)…", #selector(showUpdate)))
+            } else {
+                menu.addItem(action("Check for Updates…", #selector(checkUpdates)))
+            }
         }
         menu.addItem(.separator())
         menu.addItem(action("Quit SmartNotch", #selector(quit), key: "q"))
@@ -44,8 +46,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     @objc private func openSettings() { context.showSettings() }
     @objc private func openEditor() { context.enterEditMode() }
     @objc private func openWelcome() { context.showWelcome() }
-    @objc private func checkUpdates() { context.updates.checkInBackground() }
-    @objc private func downloadUpdate() { context.updates.openDownload() }
+    @objc private func checkUpdates() { context.updateWindow.show(check: true) }
+    @objc private func showUpdate() { context.updateWindow.show() }
     @objc private func quit() { NSApp.terminate(nil) }
 
 }

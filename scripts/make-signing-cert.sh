@@ -11,7 +11,7 @@
 # The certificate lives only in your login keychain and is never trusted system-wide.
 # Remove it any time with:  security delete-identity -c "SmartNotch Local Signing"
 set -e
-NAME="SmartNotch Local Signing"
+NAME="${1:-SmartNotch Local Signing}"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
 
 if security find-certificate -c "$NAME" "$KEYCHAIN" >/dev/null 2>&1; then

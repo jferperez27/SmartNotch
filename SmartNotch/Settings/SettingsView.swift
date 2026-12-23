@@ -102,7 +102,7 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable {
         case .weather: return "weather forecast temperature rain severe tornado thunderstorm flood warning watch advisory national weather service location city zip"
         case .communication: return "imessage messages sms text chat reply gmail email mail inbox google oauth notifications full disk access contacts"
         case .agents: return "claude code ai agent progress hooks alerts"
-        case .general: return "launch login startup updates appcast configuration file reset defaults setup welcome stats polling interval"
+        case .general: return "launch login startup updates version configuration file reset defaults setup welcome stats polling interval"
         }
     }
 
@@ -170,7 +170,8 @@ struct SettingsView: View {
         case .weather: WeatherSettingsView(store: store, weather: context.weather)
         case .communication: CommunicationSettingsView(store: store, messages: context.messages, mail: context.mail)
         case .agents: AgentsSettingsView(store: store)
-        case .general: GeneralSettingsView(store: store, showWelcome: { context.showWelcome() })
+        case .general: GeneralSettingsView(store: store, updates: context.updates, showWelcome: { context.showWelcome() },
+                                                showUpdate: { context.updateWindow.show(check: $0) })
         }
     }
 }
@@ -963,7 +964,10 @@ struct AgentsSettingsView: View {
 
 struct GeneralSettingsView: View {
     @ObservedObject var store: ConfigStore
+    @ObservedObject var updates: UpdateChecker
     var showWelcome: () -> Void
+    /// Opens the update window; true to check first.
+    var showUpdate: (Bool) -> Void
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
     @State private var launchError: String?
     @State private var showAdvanced = false
@@ -985,7 +989,16 @@ struct GeneralSettingsView: View {
                 }
             }
             Section("Updates") {
-                Toggle("Check for updates on launch", isOn: store.binding(\.behavior.autoCheckUpdates))
+                LabeledContent("Version", value: updates.currentVersion)
+                if updates.isSupported {
+                    Toggle("Check for updates automatically", isOn: store.binding(\.behavior.autoCheckUpdates))
+                    Footnote("Looks on GitHub when SmartNotch opens and once a day. Nothing is installed until you click Update.")
+                    LabeledContent(updates.available.map { "SmartNotch \($0.version) is available" } ?? "Check for a new version") {
+                        if updates.available != nil { Button("Update…") { showUpdate(false) } } else { Button("Check Now") { showUpdate(true) } }
+                    }
+                } else {
+                    Footnote("This copy was built from source. Update it in Terminal with: smartnotch update")
+                }
             }
             Section {
                 DisclosureGroup("Advanced", isExpanded: $showAdvanced) {
@@ -993,8 +1006,6 @@ struct GeneralSettingsView: View {
                         String(format: "%.1f s", $0)
                     }
                     Footnote("Stats are only sampled while something on screen shows them.")
-                    TextField("Update feed URL", text: store.binding(\.behavior.updateFeedURL), prompt: Text("https://… (JSON)"))
-                    Footnote("A JSON feed like {\"version\":\"1.2.0\",\"url\":\"https://…\",\"notes\":\"…\"}. Leave empty to disable. SmartNotch notifies and opens the download page; it doesn't auto-install.")
                     LabeledContent("Configuration file", value: store.url.path).textSelection(.enabled)
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([store.url]) }
                 }

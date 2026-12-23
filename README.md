@@ -182,6 +182,13 @@ System Settings → Privacy & Security → **Open Anyway** also gets the app pas
 command is better: it also clears SmartNotch's bundled Now Playing helper. Each release lists a
 SHA-256 checksum if you want to verify the download.
 
+#### Updates
+
+SmartNotch tells you when there's a new version. Click **Update** and it downloads the new version,
+swaps it in and reopens, with no Terminal step. It only installs updates signed by the developer.
+You can also check yourself from the capsule icon in the menu bar. Versions up to 0.3.0 can't do
+this, so download 0.4.0 or newer by hand once.
+
 ### Build from source
 
 Building on your own Mac needs Xcode 16 or newer. There's nothing to unblock afterwards, and you
@@ -302,7 +309,9 @@ network requests only for these features:
   [Open-Meteo](https://open-meteo.com) for the forecast and, in the US, to the National Weather Service for
   alerts and NOAA for radar. A typed place is looked up once with Apple.
 - **Market ticker**: fetches quotes for your symbol from a public quote feed.
-- **Update checker**: only if you set a feed URL in Settings.
+- **Updates**: the downloaded app asks GitHub for the latest version when it opens and once a day.
+  Nothing about you or your Mac is included, and nothing is installed until you click *Update*. Turn
+  it off in Settings → General. Copies built from source never check.
 - **Public IP**: only when you click *Show* in the network stats.
 
 macOS asks for a permission only when you enable a feature that needs it:

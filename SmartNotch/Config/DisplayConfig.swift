@@ -112,8 +112,7 @@ struct DisplayConfig: Codable, Equatable {
         var accent: AccentSource = .artwork
         /// Stats polling interval in seconds.
         var statsInterval: Double = 2
-        /// JSON appcast URL for update checks (empty = disabled).
-        var updateFeedURL = ""
+        /// Look for a new version at launch and once a day (official releases only).
         var autoCheckUpdates = true
         /// Expanded album-art size multiplier (0.6…1.4).
         var albumArtScale: Double = 1.0
@@ -141,7 +140,6 @@ struct DisplayConfig: Codable, Equatable {
             syntheticPill = try c.value(.syntheticPill, true)
             accent = try c.value(.accent, .artwork)
             statsInterval = try c.value(.statsInterval, 2)
-            updateFeedURL = try c.value(.updateFeedURL, "")
             autoCheckUpdates = try c.value(.autoCheckUpdates, true)
             albumArtScale = try c.value(.albumArtScale, 1.0)
             ambientMode = try c.value(.ambientMode, false)

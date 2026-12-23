@@ -11,7 +11,9 @@ final class NotchViewModel: ObservableObject {
     @Published private(set) var shapePhase: NotchPhase = .idle
     /// Phase whose content is currently shown (`.idle` = no content).
     @Published private(set) var contentPhase: NotchPhase = .idle
-    @Published private(set) var layout: NotchLayout
+    /// Announced once stored, not before like `@Published`: a redraw already under way would otherwise
+    /// read the old size and not run again, leaving the notch at the previous page's height.
+    private(set) var layout: NotchLayout { didSet { objectWillChange.send() } }
     /// Per-phase content builders; republished so the view refreshes when widgets change.
     @Published var content = NotchContentFactory.empty
     /// Accent color for the glow flourish (driven by album art).

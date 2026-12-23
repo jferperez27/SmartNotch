@@ -161,7 +161,8 @@ final class WeatherService: ObservableObject {
             onAlert?(alert, level, change)
         }
         defaults.set(tracker.seen.mapValues(\.timeIntervalSince1970), forKey: Self.seenKey)
-        activeAlerts = Self.inEffect(fetched, now: t, advisories: settings.advisories)
+        let listed = fetched
+        activeAlerts = Self.inEffect(listed, now: t, advisories: settings.advisories)
     }
 
     /// A failed check keeps the last list, but never an alert that has run out.

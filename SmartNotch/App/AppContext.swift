@@ -33,6 +33,7 @@ final class AppContext {
     private(set) var sharing: ScreenSharingDetecting
     private(set) var statusItem: StatusItemController?
     private(set) lazy var settingsWindow = SettingsWindowController(context: self)
+    private(set) lazy var updateWindow = UpdateWindowController(updates: updates)
     private(set) lazy var welcomeWindow = WelcomeWindowController(context: self)
     private(set) lazy var editMode: EditModeController = {
         let e = EditModeController(context: self)
@@ -258,7 +259,8 @@ final class AppContext {
         fullscreen.onChange = { [unowned self] _ in applySuppression() }
         sharing.onChange = { [unowned self] _ in applySuppression() }
 
-        if config.behavior.autoCheckUpdates { updates.checkInBackground() }
+        updates.onNewVersion = { [unowned self] in updateWindow.show(quietly: true) }
+        updates.startAutomaticChecks { [unowned self] in configStore.config.behavior.autoCheckUpdates }
         if !config.onboarded { showWelcome() }
         coordinator.start()
     }
@@ -321,7 +323,6 @@ final class AppContext {
 
         stats.interval = b.statsInterval
         media.accentFromArtwork = b.accent == .artwork
-        updates.feedURL = b.updateFeedURL.isEmpty ? nil : URL(string: b.updateFeedURL)
 
         expanded.setPages(WidgetCatalog.visiblePages(new))
 

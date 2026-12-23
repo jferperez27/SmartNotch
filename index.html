@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartNotch: free MacBook notch app for music, calendar and stats</title>
+<meta name="description" content="A free, open source notch app for Mac. SmartNotch puts music controls, lyrics, your calendar, system stats, messages and AI agents in your MacBook's notch.">
+<link rel="canonical" href="https://jferperez27.github.io/SmartNotch/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e4588a'/%3E%3Cpath d='M6 0h20v9a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5z'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SmartNotch">
+<meta property="og:title" content="SmartNotch: free MacBook notch app for music, calendar and stats">
+<meta property="og:description" content="A free, open source notch app for Mac. SmartNotch puts music controls, lyrics, your calendar, system stats, messages and AI agents in your MacBook's notch.">
+<meta property="og:url" content="https://jferperez27.github.io/SmartNotch/">
+<meta property="og:image" content="https://jferperez27.github.io/SmartNotch/media/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SmartNotch open on its Home page, with music, CPU, memory, network, GPU and a clock">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "SmartNotch", "url": "https://jferperez27.github.io/SmartNotch/", "description": "A free, open source notch app for Mac. SmartNotch puts music controls, lyrics, your calendar, system stats, messages and AI agents in your MacBook's notch.", "image": "https://jferperez27.github.io/SmartNotch/media/share.jpg", "operatingSystem": "macOS 14 or newer", "applicationCategory": "UtilitiesApplication", "softwareVersion": "0.3.0", "downloadUrl": "https://github.com/jferperez27/SmartNotch/releases/latest", "license": "https://opensource.org/license/mit", "sameAs": "https://github.com/jferperez27/SmartNotch", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14111f);--ink:light-dark(#16131f,#f4f1fa);--soft:light-dark(#625d70,#aaa4b8);--line:light-dark(#e4e1ea,#322d42);
+--dusk:radial-gradient(60% 75% at 8% 104%,#e4588a 0,#e4588a00 72%),radial-gradient(62% 80% at 94% 100%,#4678eb 0,#4678eb00 72%),radial-gradient(50% 50% at 52% 118%,#fa9660 0,#fa966000 75%),linear-gradient(#1a1c44,#3f2a72)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Figtree,ui-rounded,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}h1,h2,h3,p,figure{margin:0}img,video{display:block;width:100%;height:auto}
+:focus-visible{outline:3px solid #4678eb;outline-offset:3px;border-radius:8px}
+h1{font-size:clamp(40px,7vw,68px);font-weight:600;line-height:1.02;letter-spacing:-.035em;text-wrap:balance}
+h2{font-size:clamp(30px,4.4vw,46px);font-weight:600;line-height:1.06;letter-spacing:-.03em;text-wrap:balance}
+h3{font-size:19px;font-weight:600;line-height:1.3}
+.wrap{width:min(1160px,100% - 40px);margin-inline:auto}
+
+/* menu bar */
+.bar{position:absolute;inset:0 0 auto;height:38px;padding-inline:max(16px,1.6vw);display:flex;justify-content:space-between;align-items:center;color:#fff;font-size:14px;font-weight:500;z-index:2;background:#06081840}
+.bar div{display:flex;gap:4px}.bar a{text-decoration:none;padding:9px 10px;white-space:nowrap}.bar a:hover{text-decoration:underline}.bar .name{font-weight:700}
+
+/* the notch */
+#notch{position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:10;color:#fff;display:flex;flex-direction:column;align-items:center;pointer-events:none}
+#notch>*{pointer-events:auto}
+.shape{position:relative;background:#000;width:var(--w,360px);height:var(--h,36px);border-radius:0 0 14px 14px;transition:width .5s cubic-bezier(.3,1.25,.45,1),height .5s cubic-bezier(.3,1.25,.45,1),border-radius .4s}
+.shape::before,.shape::after{content:"";position:absolute;top:0;width:10px;height:10px}
+.shape::before{right:calc(100% - .5px);background:radial-gradient(circle at 0 100%,#0000 9.5px,#000 10px)}
+.shape::after{left:calc(100% - .5px);background:radial-gradient(circle at 100% 100%,#0000 9.5px,#000 10px)}
+.open .shape{border-radius:0 0 26px 26px;box-shadow:0 18px 50px #0007}
+.strip{position:absolute;inset:0;width:100%;border:0;padding:0 12px;background:none;color:inherit;font:600 13px/1 Figtree,system-ui,sans-serif;display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:opacity .2s .25s}
+.strip span{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.strip i{width:22px;height:22px;border-radius:5px;background:linear-gradient(#2a1c4e,#c0436b 45%,#ffb35c 62%,#5b2a5c 63%)}
+.open .strip{opacity:0;transition-delay:0s;pointer-events:none}
+.view{position:absolute;inset:0;overflow:hidden;border-radius:inherit;opacity:0;filter:blur(6px);transition:opacity .15s,filter .15s;pointer-events:none}
+.open .view{opacity:1;filter:none;transition:opacity .3s .25s,filter .3s .25s}
+.view img{position:absolute;inset:0 0 auto;opacity:0;transition:opacity .25s}.view img.on{opacity:1}
+.dock{display:flex;gap:2px;margin-top:8px;padding:5px;background:#000;border-radius:24px;opacity:0;visibility:hidden;transform:translateY(-12px);transition:opacity .2s,transform .35s,visibility 0s .2s;box-shadow:0 10px 30px #0005}
+.open .dock{opacity:1;visibility:visible;transform:none;transition:opacity .25s .3s,transform .4s .25s cubic-bezier(.3,1.3,.5,1)}
+.dock button{border:0;background:none;color:#a5a2ad;height:36px;min-width:38px;padding:0 10px;border-radius:18px;font:600 13px/1 Figtree,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer}
+.dock button:hover{color:#fff}.dock button[aria-pressed=true]{background:#2a2a2c;color:#fff}
+.dock span{display:none}.dock [aria-pressed=true] span{display:inline}
+.dock svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+/* first screen */
+.hero{position:relative;background:var(--dusk);color:#fff;min-height:min(100svh,900px);padding:calc(min(740px,100vw - 24px)*.325 + 110px) 20px 72px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.hero p{max-width:33em;margin-top:20px;font-size:clamp(17px,2vw,20px);line-height:1.5;text-wrap:balance}
+.go{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:30px}
+.btn{display:inline-flex;align-items:center;min-height:50px;padding:0 26px;border-radius:25px;font-weight:600;text-decoration:none;background:#fff;color:#16131f}
+.btn.line{background:#0000;color:#fff;box-shadow:inset 0 0 0 1.5px #fff9}.btn:hover{opacity:.88}
+.hero small,.end small{margin-top:18px;font-size:14px}
+
+/* sections */
+section{padding-top:clamp(88px,12vw,150px);scroll-margin-top:clamp(-50px,-4vw,-10px)}
+.head{display:grid;grid-template-columns:1.1fr 1fr;gap:16px 56px;align-items:end;margin-bottom:clamp(26px,3.6vw,44px)}
+.head p,.pair p{color:var(--soft);text-wrap:pretty}
+figure{container-type:inline-size}
+figure video{border-radius:2.7cqw}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:28px}
+.stack{display:grid;gap:20px}
+.also{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:40px;margin-top:clamp(28px,4vw,48px)}
+.also div{border-top:1px solid var(--line);padding:20px 0 30px}.also p{color:var(--soft);margin-top:4px}
+.note{font-size:14px;color:var(--soft);margin-top:16px;max-width:70ch}
+.facts{display:grid;grid-template-columns:1.1fr 1fr;gap:28px 56px}
+.facts dl{margin:0}.facts dt{font-weight:600}.facts dd{margin:2px 0 0;color:var(--soft)}.facts dl div{padding:16px 0;border-top:1px solid var(--line)}.facts dl div:first-child{border:0;padding-top:4px}
+.end{background:var(--dusk);color:#fff;margin-top:clamp(88px,12vw,150px);padding:clamp(72px,10vw,120px) 0 36px}
+.end ol{list-style:none;margin:44px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px}
+.end li p{margin-top:6px}.end .go{justify-content:flex-start}
+.cmd{display:flex;align-items:center;gap:10px;margin-top:12px;background:#0b0a1a;border-radius:12px;padding:6px 6px 6px 14px}
+.cmd code{flex:1;overflow-x:auto;white-space:nowrap;font:13px/1.6 ui-monospace,Menlo,monospace}
+.cmd button{border:0;border-radius:8px;min-height:40px;padding:0 14px;background:#fff;color:#16131f;font:600 14px Figtree,system-ui,sans-serif;cursor:pointer}
+footer{margin-top:80px;padding-top:22px;border-top:1px solid #fff5;display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-between;font-size:14px}
+footer nav{display:flex;gap:20px}footer p{max-width:62ch}
+@media(max-width:820px){.head,.facts{grid-template-columns:minmax(0,1fr)}.pair,.also,.end ol{grid-template-columns:minmax(0,1fr)}.bar .opt{display:none}}
+@media(max-width:560px){.wrap{width:calc(100% - 28px)}.strip b{display:none}.dock{gap:0}.dock button{padding:0 6px;min-width:34px}.dock span{display:none!important}.also{column-gap:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div id="notch">
+  <div class="shape">
+    <div class="view" aria-hidden="true"></div>
+    <button class="strip" id="strip" aria-expanded="false" aria-controls="dock"><span><i></i><b>Somewhere Between…</b></span><span id="status">Point here</span></button>
+  </div>
+  <div class="dock" id="dock" role="group" aria-label="Pages in the notch"></div>
+</div>
+
+<header class="hero" id="top" data-page="home" data-status="Point here">
+  <div class="bar"><div><a class="name" href="#top">SmartNotch</a><a class="opt" href="#music">Features</a><a class="opt" href="#privacy">Privacy</a></div><div><a class="opt" href="https://github.com/jferperez27/SmartNotch">GitHub</a><a href="#install">Download</a></div></div>
+  <h1>The notch, put to work</h1>
+  <p>SmartNotch is a free notch app for Mac. It turns the black cutout at the top of your MacBook into a calm, live space for your music, your meetings, your Mac and your AI agents.</p>
+  <div class="go"><a class="btn" href="https://github.com/jferperez27/SmartNotch/releases/latest">Download for Mac</a><a class="btn line" href="https://github.com/jferperez27/SmartNotch">View the source</a></div>
+  <small>Free and open source. macOS 14 or newer.</small>
+</header>
+
+<main>
+<section id="music" data-page="nowPlaying" data-status="Now playing"><div class="wrap">
+  <div class="head"><h2>A record player for whatever’s playing</h2><p>Spotify, Apple Music or a browser tab. Drag the needle to seek, click the record to pause, and click the lyrics to fill the notch with them, in time with the song.</p></div>
+  <figure><video data-v="lyrics" width="1600" height="514" aria-label="A spinning record with synced lyrics, which then expand to fill the notch"></video></figure>
+</div></section>
+
+<section id="agents" data-page="agents" data-status="Needs you" data-color="#ffd23f"><div class="wrap">
+  <div class="head"><h2>Know when your AI agents need you</h2><p>Follow Claude Code, Codex, Gemini, Cursor or any long-running script: the current step, real progress, and the question it’s stuck on. One click takes you there to answer.</p></div>
+  <figure><video data-v="agents" width="1600" height="560" aria-label="Five agents in a list; one works through its steps, another asks to run a test suite"></video></figure>
+</div></section>
+
+<section id="day" data-page="calendar" data-status="Design review 11:30" data-color="#8ab8ff"><div class="wrap">
+  <div class="head"><h2>Your day, without opening a calendar</h2><p>See when you’re free until and what’s next, and join Zoom, Meet, Teams or Webex in one click. The notch peeks a few minutes before you’re due.</p></div>
+  <img src="media/calendar.webp" width="1640" height="573" loading="lazy" alt="Free until 11:30 AM, with the week, an hour-by-hour tape of today and a Join button">
+  <div class="pair">
+    <div class="stack"><img src="media/timer.webp" width="1640" height="464" loading="lazy" alt="A focus plan with two more rounds laid out before a design review"><div><h3>Focus that fits</h3><p>The timer plans as many rounds as it can before your next meeting.</p></div></div>
+    <div class="stack"><figure><video data-v="greeting" width="1600" height="498" aria-label="A sleepy sun wakes up and settles on an arc of the day’s events"></video></figure><div><h3>A proper good morning</h3><p>Your events, the weather and what came in overnight. Step away later and it catches you up.</p></div></div>
+  </div>
+</div></section>
+
+<section id="stats" data-page="stats" data-status="CPU 42%" data-color="#7fe0cf"><div class="wrap">
+  <div class="head"><h2>Your Mac, in plain words</h2><p>A sentence first, graphs second: how it’s doing, what’s working hardest and how long the battery will last. Click any metric for its last ten minutes.</p></div>
+  <img src="media/stats.webp" width="1640" height="573" loading="lazy" alt="Running comfortably, with a CPU chart, a list of metrics and the busiest apps">
+</div></section>
+
+<section id="inbox" data-page="messages" data-status="2 new messages" data-color="#7ce08a"><div class="wrap">
+  <div class="head"><h2>Reply without switching apps</h2><p>Answer iMessages from the notch, and clear your Gmail inbox: archive, star, mark as read or reply. Both stay off until you connect them.</p></div>
+  <div class="pair" style="margin-top:0"><img src="media/messages.webp" width="1640" height="519" loading="lazy" alt="Two conversations, an unread badge and a reply field"><img src="media/mail.webp" width="1640" height="519" loading="lazy" alt="An unread inbox and an open message with Archive, Read and Reply"></div>
+</div></section>
+
+<section id="alerts" data-page="home" data-status="Charging 64%" data-color="#5fe07a"><div class="wrap">
+  <div class="head"><h2>Small moments, then out of the way</h2><p>Charging, headphones, volume, low battery, Wi-Fi, a new message, an agent finishing. Each appears for a moment, and each has its own switch. Or keep the strip open and let it rotate.</p></div>
+  <div class="stack">
+    <figure><video data-v="activities" width="1600" height="132" aria-label="Alerts in turn: charging, AirPods, volume, a message, an agent finishing, low battery"></video></figure>
+    <figure><video data-v="ambient" width="1600" height="132" aria-label="The strip with the current song, and CPU, memory and the next event taking turns"></video></figure>
+    <img src="media/weather.webp" width="1640" height="519" loading="lazy" alt="A test tornado warning with a red glow: Take cover now, lowest floor, interior room, away from windows">
+  </div>
+  <p class="note">Severe weather warnings come from the US National Weather Service. SmartNotch can be late or miss one, and does not replace official emergency alerts.</p>
+</div></section>
+
+<section id="yours" data-page="home" data-status="Edit mode"><div class="wrap">
+  <div class="head"><h2>Press, hold, rearrange</h2><p>Hold any widget and they all start to jiggle, just like on your phone. Drag them around, resize them, add pages, or pick new ones from the gallery.</p></div>
+  <figure><video data-v="customize" width="1600" height="420" aria-label="Jiggling widgets, with the CPU widget being dragged to a new place"></video></figure>
+  <div class="also">
+    <div><h3>File shelf</h3><p>Drop files on the notch, then drag them out anywhere or AirDrop them.</p></div>
+    <div><h3>Mirror</h3><p>Check your camera before a call.</p></div>
+    <div><h3>Market ticker</h3><p>Keep an eye on any symbol you like.</p></div>
+    <div><h3>Every display</h3><p>Screens without a notch get a pill, or nothing at all.</p></div>
+    <div><h3>Lock it open</h3><p>Keep the notch open on one display, or on all of them.</p></div>
+  </div>
+</div></section>
+
+<section id="privacy" data-page="home" data-status="On your Mac"><div class="wrap facts">
+  <h2>What’s on your Mac stays on your Mac</h2>
+  <dl>
+    <div><dt>No account, no analytics</dt><dd>There’s no SmartNotch server. Your settings, shelf and agent history are files on your Mac.</dd></div>
+    <div><dt>It asks only when you turn something on</dt><dd>Calendar, messages, mail, weather and the camera are off until you choose them.</dd></div>
+    <div><dt>A short list of connections</dt><dd>Lyrics are looked up on LRCLIB by song. Gmail, weather and market quotes go straight to their own services, and only if you use them.</dd></div>
+    <div><dt>Open source, MIT licensed</dt><dd>Native Swift with no third-party dependencies. <a href="https://github.com/jferperez27/SmartNotch">Read every line</a>.</dd></div>
+  </dl>
+</div></section>
+
+<section id="questions" data-page="home" data-status="Questions"><div class="wrap facts">
+  <h2>Questions people ask</h2>
+  <dl>
+    <div><dt>What is a notch app?</dt><dd>An app that makes use of the camera cutout on newer MacBooks. SmartNotch rests as a slim strip around it and opens into widgets, music controls and alerts when you point at it.</dd></div>
+    <div><dt>Is it like the iPhone’s Dynamic Island?</dt><dd>It’s a similar idea for the Mac: small live updates around the camera, which open when you want more. SmartNotch also adds full pages for music, calendar, stats, messages and more.</dd></div>
+    <div><dt>Is SmartNotch really free?</dt><dd>Yes. There’s no paid version, no trial and no account, and the source code is public.</dd></div>
+    <div><dt>Does it work on a Mac without a notch?</dt><dd>Yes. Displays without one, including external monitors, get a small pill at the top of the screen. You can turn it off for each display.</dd></div>
+    <div><dt>Which Macs can run it?</dt><dd>Any Mac on macOS 14 Sonoma or newer. It’s made for Apple Silicon. The download also includes an Intel version, which hasn’t been tested.</dd></div>
+    <div><dt>Does it work with Spotify and Apple Music?</dt><dd>Yes, along with browsers and most players that show up in the Mac’s own Now Playing controls.</dd></div>
+  </dl>
+</div></section>
+</main>
+
+<div class="end" id="install" data-page="home" data-status="Ready?"><div class="wrap">
+  <h2>Up and running in a minute</h2>
+  <ol>
+    <li><h3>Download it</h3><p>Unzip the latest release and move SmartNotch to Applications.</p><div class="go" style="margin-top:14px"><a class="btn" href="https://github.com/jferperez27/SmartNotch/releases/latest">Download for Mac</a></div></li>
+    <li><h3>Unblock it once</h3><p>It isn’t notarized by Apple, so macOS stops it the first time. Run this in Terminal:</p><div class="cmd"><code id="cmd">xattr -dr com.apple.quarantine /Applications/SmartNotch.app</code><button id="copy">Copy</button></div></li>
+    <li><h3>Look up</h3><p>Open SmartNotch and point at your notch. Prefer to build it yourself? The <a href="https://github.com/jferperez27/SmartNotch#build-from-source">source</a> installs with one script.</p></li>
+  </ol>
+  <footer><p>The people, songs and projects shown are made up. SmartNotch isn’t affiliated with Apple, Anthropic, OpenAI, Google, Cursor or Spotify.</p><nav><a href="https://github.com/jferperez27/SmartNotch">GitHub</a><a href="https://github.com/jferperez27/SmartNotch/issues">Report a problem</a></nav></footer>
+</div></div>
+
+<script>
+{
+const $ = (s, r = document) => r.querySelector(s), all = (s, r = document) => [...r.querySelectorAll(s)];
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, hovers = matchMedia('(hover: hover)').matches;
+// id, label, height in points (every page is 740 wide), icon
+const pages = [
+  ['home', 'Home', 196, '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'],
+  ['nowPlaying', 'Now Playing', 196, '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'],
+  ['stats', 'Stats', 240, '<path d="M4 4v16h16M8 14l3-4 3 3 5-7"/>'],
+  ['agents', 'Agents', 240, '<path d="M11 4l1.8 5.2L18 11l-5.200 1.800L11 18l-1.800-5.200L4 11l5.200-1.800zM18.500 16v5M16 18.500h5"/>'],
+  ['messages', 'Messages', 220, '<path d="M12 4c5 0 8.500 3 8.500 7s-3.500 7-8.500 7c-1 0-2-.1-2.900-.4L5 19.500l.9-3.300C4.400 14.900 3.500 13 3.500 11c0-4 3.500-7 8.500-7z"/>'],
+  ['mail', 'Gmail', 220, '<rect x="3.500" y="5.500" width="17" height="13" rx="2.500"/><path d="M4 7.500l8 6 8-6"/>'],
+  ['shelf', 'Shelf', 196, '<path d="M3.500 13l3-7h11l3 7v5h-17zM3.500 13H9l1 2h4l1-2h5.500"/>'],
+  ['calendar', 'Calendar', 240, '<rect x="4" y="5" width="16" height="15" rx="2.500"/><path d="M4 10h16M8.500 3v3M15.500 3v3"/>'],
+  ['timer', 'Timer', 196, '<circle cx="12" cy="13" r="7.500"/><path d="M12 9v4l2.500 2M10 3h4"/>'],
+];
+const notch = $('#notch'), shape = $('.shape'), strip = $('#strip'), status = $('#status');
+$('.view').innerHTML = pages.map(([id]) => `<img data-id="${id}" src="media/page-${id}.webp" alt="">`).join('');
+$('#dock').innerHTML = pages.map(([id, label, , icon]) => `<button data-id="${id}" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span>${label}</span></button>`).join('');
+let page = 'home', open = false, tour = null;
+
+const size = () => {
+  const vw = document.documentElement.clientWidth, w = Math.min(740, vw - 24), h = pages.find(p => p[0] === page)[2];
+  shape.style.setProperty('--w', (open ? w : vw < 560 ? 176 : 360) + 'px');
+  shape.style.setProperty('--h', (open ? w * h / 740 : 36) + 'px');
+};
+const show = id => {
+  page = id;
+  all('.view img').forEach(i => i.classList.toggle('on', i.dataset.id === id));
+  all('#dock button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === id));
+  size();
+};
+const set = on => { open = on; notch.classList.toggle('open', on); strip.setAttribute('aria-expanded', on); size(); };
+const stopTour = () => { clearInterval(tour); tour = null; };
+const atTop = () => scrollY < 60;
+
+let leaving;
+if (hovers) {
+  notch.addEventListener('pointerenter', () => { clearTimeout(leaving); stopTour(); set(true); });
+  notch.addEventListener('pointerleave', () => { leaving = setTimeout(() => { if (!atTop() && !notch.contains(document.activeElement)) set(false); }, 350); });
+}
+strip.addEventListener('click', () => { stopTour(); set(true); });
+$('#dock').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { stopTour(); show(b.dataset.id); if (e.detail) b.blur(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { stopTour(); set(false); strip.focus(); } });
+document.addEventListener('pointerdown', e => { if (open && !atTop() && !notch.contains(e.target)) set(false); });
+
+// At the top the notch is open and tours its pages; below, it closes and follows what you're reading.
+let wasTop = null, current = null;
+const parts = all('[data-page]');
+const follow = () => {
+  const top = atTop();
+  if (top !== wasTop) {
+    wasTop = top;
+    if (!top) stopTour();
+    if (top || !notch.matches(':hover')) set(top);
+  }
+  const here = parts.filter(p => p.getBoundingClientRect().top < innerHeight * .4).pop() || parts[0];
+  if (here !== current) {
+    current = here;
+    status.textContent = here.dataset.status; status.style.color = here.dataset.color || '';
+    if (!open || top) show(here.dataset.page);
+  }
+};
+addEventListener('scroll', follow, { passive: true });
+addEventListener('resize', size);
+if (!hovers) parts[0].dataset.status = status.textContent = 'Tap here';
+show('home');
+setTimeout(() => {
+  follow();
+  if (!calm && atTop()) {
+    const order = ['home', 'nowPlaying', 'agents', 'calendar', 'stats', 'timer']; let n = 0;
+    tour = setInterval(() => { if (!document.hidden) show(order[++n % order.length]); }, 3200);
+  }
+}, calm ? 0 : 150);
+
+// Videos play only while they're on screen.
+const seen = new IntersectionObserver(list => list.forEach(({ target: v, isIntersecting }) => {
+  if (calm) return;
+  if (isIntersecting) v.play().catch(() => { v.controls = true; }); else v.pause();
+}), { threshold: .25 });
+all('video').forEach(v => {
+  Object.assign(v, { muted: true, loop: true, playsInline: true, preload: 'metadata', poster: `media/${v.dataset.v}.jpg`, src: `media/${v.dataset.v}.mp4`, controls: calm });
+  seen.observe(v);
+});
+
+$('#copy').addEventListener('click', async e => {
+  try { await navigator.clipboard.writeText($('#cmd').textContent); e.target.textContent = 'Copied'; }
+  catch { getSelection().selectAllChildren($('#cmd')); e.target.textContent = 'Selected'; }
+  setTimeout(() => { e.target.textContent = 'Copy'; }, 1800);
+});
+}
+</script>
+</body>
+</html>

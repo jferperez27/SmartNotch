@@ -163,9 +163,22 @@ through what you care about: CPU, memory, your next event, your agents.
 ## Install
 
 SmartNotch needs macOS 14 Sonoma or newer. It's a universal app: Apple Silicon is the main
-target, and Intel builds but is untested. There are two ways to install it.
+target, and Intel builds but is untested.
 
-### Download the app
+### Install with one line
+
+Open Terminal, paste this and press Return:
+
+```sh
+curl -fsSL https://jferperez27.github.io/SmartNotch/install.sh | zsh
+```
+
+It downloads the latest release, checks it against its SHA-256 checksum, puts SmartNotch in your
+Applications folder and opens it. Look at your notch, and for the capsule icon in the menu bar. There's
+nothing to unblock afterwards, it never asks for your password, and your settings are kept if you already
+have SmartNotch. You can [read the script](https://jferperez27.github.io/SmartNotch/install.sh) first.
+
+### Download it yourself
 
 1. Download **SmartNotch-x.y.z.zip** from the [latest release](https://github.com/jferperez27/SmartNotch/releases/latest)
    and unzip it.
@@ -182,12 +195,12 @@ System Settings → Privacy & Security → **Open Anyway** also gets the app pas
 command is better: it also clears SmartNotch's bundled Now Playing helper. Each release lists a
 SHA-256 checksum if you want to verify the download.
 
-#### Updates
+### Updates
 
 SmartNotch tells you when there's a new version. Click **Update** and it downloads the new version,
 swaps it in and reopens, with no Terminal step. It only installs updates signed by the developer.
 You can also check yourself from the capsule icon in the menu bar. Versions up to 0.3.0 can't do
-this, so download 0.4.0 or newer by hand once.
+this, so install 0.4.0 or newer once with either method above.
 
 ### Build from source
 
@@ -231,7 +244,7 @@ Open the Agents page and click **Connect Claude Code**, or do it from Terminal. 
 smartnotch agent install-hooks
 ```
 
-If you downloaded the app:
+If you installed the released app:
 
 ```sh
 /Applications/SmartNotch.app/Contents/MacOS/SmartNotch agent install-hooks
@@ -335,7 +348,7 @@ Your Google client secret and sign-in are kept in the macOS keychain.
 
 ## Uninstall
 
-Downloaded the app? Quit it from the menu bar icon and drag **SmartNotch.app** from Applications
+Installed the released app? Quit it from the menu bar icon and drag **SmartNotch.app** from Applications
 to the Trash. Your settings stay in `~/Library/Application Support/SmartNotch/` until you delete
 that folder.
 

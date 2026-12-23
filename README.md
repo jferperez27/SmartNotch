@@ -12,6 +12,7 @@ your music, your meetings, your Mac and your AI agents.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **[Download](https://github.com/jferperez27/SmartNotch/releases/latest)** ·
+[Website](https://jferperez27.github.io/SmartNotch/) ·
 [Features](#features) · [Install](#install) · [Privacy](#privacy-and-permissions) · [Troubleshooting](#troubleshooting)
 
 <img src="docs/images/hero.gif" alt="The notch opens from a slim strip into widgets, then a turntable, a calendar and a list of AI agents, and closes again" width="900">

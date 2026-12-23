@@ -25,7 +25,7 @@
 :root{color-scheme:light dark;--win:light-dark(#fbfaf7,#1d2529);--ink:light-dark(#14242b,#eef3f1);--soft:light-dark(#50616a,#a9b8bb);--line:light-dark(#dcdfdc,#35424a);--link:light-dark(#0b5f86,#8fd0ee);
 --w:min(860px,100vw - 250px,108svh);--under:calc(var(--w)*.325 + 104px);--cap:#13262f;--head:Gabarito,ui-rounded,system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;background:#0c2233}
+html{scroll-behavior:smooth;background:#1e4a48}
 body{margin:0;color:var(--ink);font:17px/1.55 system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 a{color:inherit}h1,h2,h3,p,figure,dl,dd,ol{margin:0}img,video{display:block;max-width:100%}
 :focus-visible{outline:3px solid #ffb52e;outline-offset:3px;border-radius:8px}
@@ -60,6 +60,8 @@ h3{font-size:20px;font-weight:600;line-height:1.25}
 [data-sky="5"] #stars,[data-sky="5"] #moon{opacity:1}
 #stars{background-image:radial-gradient(1.4px 1.4px at 12% 22%,#fff 99%,#0000),radial-gradient(1px 1px at 63% 12%,#fff 99%,#0000),radial-gradient(1.6px 1.6px at 82% 61%,#fff 99%,#0000),radial-gradient(1px 1px at 38% 78%,#fff 99%,#0000),radial-gradient(1.2px 1.2px at 91% 9%,#fff 99%,#0000),radial-gradient(1px 1px at 24% 52%,#fff 99%,#0000);background-size:420px 300px}
 
+#ground{display:none;position:fixed;inset:auto 0 0;height:10px;z-index:-1}@media(max-width:800px){#ground{display:block}}
+
 /* menu bar */
 #bar{position:fixed;inset:0 0 auto;height:38px;z-index:9;display:flex;justify-content:space-between;align-items:center;padding-inline:max(12px,1.4vw);font-size:14px;font-weight:500;color:var(--cap);background:#fff5;transition:color 1s,background 1s}
 .night #bar{background:#0a1c2bf2}
@@ -82,6 +84,7 @@ h3{font-size:20px;font-weight:600;line-height:1.25}
 .view{position:absolute;inset:0;overflow:hidden;border-radius:inherit;opacity:0;transition:opacity .15s;pointer-events:none}
 .open .view{opacity:1;transition:opacity .3s .2s}
 .view img,.view video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--x,50%) 0;opacity:0;transition:opacity .25s}.view .on{opacity:1}
+.more .view::after{content:"";position:absolute;inset:0 0 0 auto;width:34px;background:linear-gradient(90deg,#0000,#000)}
 .card{position:absolute;inset:0;display:flex;opacity:0;transition:opacity .25s;background:radial-gradient(60% 90% at 55% 110%,#3a1410,#000 75%);--p:calc(var(--k)*1px);font-weight:600}
 .card .tag{position:absolute;left:calc(var(--p)*17);top:calc(var(--p)*9);font:700 calc(var(--p)*10)/1.8 var(--head);letter-spacing:.1em;color:#8b8b90;display:flex;gap:calc(var(--p)*6);align-items:center}.card .tag svg{width:calc(var(--p)*12);fill:currentColor}
 .card .map{flex:none;width:calc(var(--p)*280);margin-top:calc(var(--p)*39);-webkit-mask:linear-gradient(90deg,#000 80%,#0000);mask:linear-gradient(90deg,#000 80%,#0000)}.card .map svg{display:block;width:100%;height:100%;font-family:var(--head)}
@@ -91,7 +94,7 @@ h3{font-size:20px;font-weight:600;line-height:1.25}
 .say span{margin-top:auto;display:flex;gap:calc(var(--p)*6)}.say s{text-decoration:none;font-size:calc(var(--p)*11);font-weight:700;padding:calc(var(--p)*5) calc(var(--p)*12);border-radius:99px;background:#ffffff24}.say .on{background:#fff;color:#000;opacity:1}
 .left{position:absolute;right:calc(var(--p)*30);top:calc(var(--p)*42);text-align:right;font-size:calc(var(--p)*10);line-height:1.3;color:#ffffffa0}.left strong{display:block;font-size:calc(var(--p)*22);line-height:1.15;color:#fff}
 .alarm .shape{box-shadow:0 0 0 1.5px #d94a3c,0 0 34px #ff4a3866!important}.alarm .shape::before,.alarm .shape::after{display:none}
-.view time{position:absolute;right:calc(var(--k)*14px);top:calc(var(--k)*9px);width:calc(var(--k)*64px);text-align:right;background:#000;color:#9b9b9f;font:600 calc(var(--k)*11.5px)/1.6 var(--head);white-space:nowrap}
+.view time{z-index:1;position:absolute;right:calc(var(--k)*14px);top:calc(var(--k)*9px);width:calc(var(--k)*64px);text-align:right;background:#000;color:#9b9b9f;font:600 calc(var(--k)*11.5px)/1.6 var(--head);white-space:nowrap}
 .dock{display:flex;gap:2px;margin-top:8px;padding:5px;background:#000;border-radius:24px;opacity:0;visibility:hidden;transform:translateY(-12px);transition:opacity .2s,transform .35s,visibility 0s .2s}
 .open .dock{opacity:1;visibility:visible;transform:none;transition:opacity .25s .2s,transform .4s .15s cubic-bezier(.3,1.3,.5,1)}
 .dock button{border:0;background:none;color:#a5a5aa;height:36px;min-width:38px;padding:0 10px;border-radius:18px;font:600 14px/1 var(--head);display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer}
@@ -147,9 +150,12 @@ footer p{max-width:62ch}footer nav{display:flex;gap:20px}
 @media(max-width:860px){.two,.steps{grid-template-columns:minmax(0,1fr)}.steps{gap:16px}}
 @media(max-width:1100px){#clock{display:none}}
 @media(max-width:800px){#clock{display:none}:root{--under:270px}.dock{gap:0}.dock button{padding:0 6px;min-width:36px}.dock span{display:none!important}
-#bar{padding-inline:4px}#bar .name{font-size:15px}.strip{font-size:13px;padding-inline:9px}#right{display:block;overflow:hidden;text-overflow:ellipsis;line-height:1.3;margin-left:8px}#land{bottom:-12%}.hour p{font-size:17px}.go{gap:8px}.btn{padding:0 18px;font-size:16px}#storm .bolt{left:72%;top:63%;height:15%}.card .map{width:36%}.card .map svg{width:calc(var(--p)*280);margin-left:calc(var(--p)*-8)}.say u,.say br{display:none}.say{padding-left:calc(var(--p)*8);padding-right:calc(var(--p)*14)}.left{right:calc(var(--p)*14)}.say b{white-space:nowrap}.cmd{flex-wrap:wrap}.cmd code{flex-basis:100%}.cmd button{width:100%}.cmd{padding:10px 14px 14px}}
+#bar{padding-inline:4px}#bar .name{font-size:15px}.strip{font-size:13px;padding-inline:9px}#right{display:block;overflow:hidden;text-overflow:ellipsis;line-height:1.3;margin-left:8px}#land{left:35vw;bottom:calc(100lvh - 100svh - 10svh)}.hour p{font-size:17px}.go{gap:8px}.btn{padding:0 18px;font-size:16px}#storm .bolt{left:72%;top:63%;height:15%}.card .map{width:36%}.card .map svg{width:calc(var(--p)*280);margin-left:calc(var(--p)*-8)}.say u,.say br{display:none}.say{padding-left:calc(var(--p)*8);padding-right:calc(var(--p)*14)}.left{right:calc(var(--p)*14)}.say b{white-space:nowrap}.cmd{flex-wrap:wrap}.cmd code{flex-basis:100%}.cmd button{width:100%}.cmd{padding:10px 14px 14px}}
 @media(max-width:800px){#top>div{top:calc(min(560px,100vw - 24px)*.3 + 96px)}}
-@media(max-height:720px){:root{--w:min(860px,100vw - 250px,92svh);--under:calc(var(--w)*.325 + 80px)}#land{bottom:-24%}h1{font-size:clamp(38px,5vw,60px)}h2{font-size:clamp(30px,3.6vw,44px)}.hour p{margin-top:10px;font-size:17px}.go{margin-top:18px}}
+@media(max-height:720px){:root{--w:min(860px,100vw - 250px,92svh);--under:calc(var(--w)*.325 + 80px)}h1{font-size:clamp(38px,5vw,60px)}h2{font-size:clamp(30px,3.6vw,44px)}.hour p{margin-top:10px;font-size:17px}.go{margin-top:18px}}
+@media(min-width:521px) and (max-width:800px){#land{left:14vw}}
+@media(max-width:800px) and (max-height:680px){#land{bottom:calc(100lvh - 100svh - 26svh)}#storm .bolt{display:none}}
+@media(max-height:720px) and (min-width:801px),(max-height:480px){#land{left:0;bottom:-24%}}
 @media(max-height:720px) and (max-width:800px){:root{--under:254px}}
 @media(max-width:350px){.dock button{padding:0 4px;min-width:31px}}
 @media(max-height:600px) and (max-width:800px){h1{font-size:34px}#top .btn{min-height:44px}#top>div{top:calc(min(560px,100vw - 24px)*.3 + 76px)}#top p{font-size:16px;line-height:1.35}#next{min-height:36px;bottom:10px;font-size:15px}}
@@ -182,9 +188,11 @@ footer p{max-width:62ch}footer nav{display:flex;gap:20px}
     <path style="fill:var(--tower)" d="M1303 88h38l12 146h-62z"/><path style="fill:var(--dusk)" d="M1326 88h15l12 146h-20z"/>
     <path fill="#c8402f" d="M1299.500 134h45l3.500 40h-52zM1300 60q22-26 44 0z"/>
     <path style="fill:var(--lamp)" d="M1306 60h32v24h-32z"/><path fill="#26333a" d="M1296 82h52v8h-52z"/>
-    <path style="fill:var(--near)" d="M0 330c120-60 250-60 370-10 130 54 240 100 420 96 190-4 330-40 480-34 130 6 230 30 330 10v60H0z"/>
+    <path style="fill:var(--near)" d="M0 330c120-60 250-60 370-10 130 54 240 100 420 96 190-4 330-40 480-34 130 6 230 30 330 10v60H0z"/><path style="fill:var(--near)" d="M0 440h2400v900H0z"/>
   </svg>
 </div>
+
+<div id="ground" aria-hidden="true"></div>
 
 <div id="notch">
   <div class="shape">
@@ -331,9 +339,10 @@ footer p{max-width:62ch}footer nav{display:flex;gap:20px}
 const $ = (s, r = document) => r.querySelector(s), all = (s, r = document) => [...r.querySelectorAll(s)];
 const root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, hovers = matchMedia('(hover: hover)').matches;
 root.classList.add('js');
-// Each page's height as a share of its width, and where to crop it on a phone (none: show it whole).
-const pages = { greeting: [392 / 1316], home: [392 / 1480], nowPlaying: [390 / 1316], agents: [428 / 1316, 100], calendar: [480 / 1480, 4], timer: [392 / 1480, 4],
-  stats: [480 / 1480, 0], storm: [240 / 740, 0], messages: [440 / 1480, 0], mail: [440 / 1480, 79], shelf: [392 / 1480, 4] };
+// Each page's height as a share of its width; then, for phones, where to crop it (percent) and how
+// many of its 740 points to show, so columns end cleanly. Without those it's shown whole.
+const pages = { greeting: [392 / 1316], home: [392 / 1480], nowPlaying: [390 / 1316], agents: [428 / 1316, 100, 484], calendar: [480 / 1480, 4, 470], timer: [392 / 1480, 4, 470],
+  stats: [480 / 1480, 0, 455], storm: [240 / 740, 0, 484], messages: [440 / 1480, 0, 470], mail: [440 / 1480, 79, 450], shelf: [392 / 1480, 4, 470] };
 const icon = {
   music: '<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>',
   power: '<rect x="2" y="7" width="17" height="10" rx="3"/><path d="M22 11v2M11.500 8.500l-3 4h4l-3 3.500"/>',
@@ -364,8 +373,8 @@ const scenes = all('[data-clock]'), hours = all('.hour');
 let page = 'greeting', open = false, scene = null, note = rest, timer = null;
 
 const size = () => {
-  const vw = root.clientWidth, small = vw <= 800 && innerHeight > 480, w = small ? Math.min(560, vw - 24) : Math.min(860, vw - 250, innerHeight * (innerHeight <= 480 ? 1 : innerHeight <= 720 ? .92 : 1.08)), [ratio, crop] = pages[page];
-  const cropped = small && crop !== undefined, h = cropped ? 180 : w * ratio, set = (k, v) => shape.style.setProperty(k, v);
+  const vw = root.clientWidth, small = vw <= 800 && innerHeight > 480, w = small ? Math.min(560, vw - 24) : Math.min(860, vw - 250, innerHeight * (innerHeight <= 480 ? 1 : innerHeight <= 720 ? .92 : 1.08)), [ratio, crop, points] = pages[page];
+  const cropped = small && w < 460 && points, h = cropped ? 740 * ratio * w / points : w * ratio, set = (k, v) => shape.style.setProperty(k, v);
   set('--nw', (open ? w : small ? Math.min(note[3], vw - 212) : note[3]) + 'px');
   // Hide menu items the notch would cover; those nearest the edges stay longest.
   const side = (vw - (open ? w : small ? Math.min(note[3], vw - 212) : note[3])) / 2 - 10;
@@ -373,7 +382,8 @@ const size = () => {
     const box = item.getBoundingClientRect(); item.classList.toggle('under', (right ? vw - box.left - 10 : box.right - 10) > side);
   }));
   set('--nh', (open ? h : 36) + 'px');
-  set('--k', cropped ? h / (740 * ratio) : w / 740);
+  set('--k', cropped ? w / points : w / 740);
+  shape.classList.toggle('more', !!cropped && crop < 90 && page !== 'storm' && page !== 'stats');
   set('--x', (crop ?? 50) + '%');
   set('--r', open ? Math.max(18, 28 * w / 740) + 'px' : '13px');
 };
@@ -399,14 +409,16 @@ const enter = s => {
   scene = s; hold();
   const { clock, sky, views, closed } = s.dataset, list = views ? views.split(',') : [];
   scenes.forEach(x => x.classList.toggle('now', x === s));
-  desk.dataset.sky = sky; root.classList.toggle('night', sky === '3' || sky === '5');
+  desk.dataset.sky = sky;
+  root.style.backgroundColor = $('#ground').style.backgroundColor = getComputedStyle(desk).getPropertyValue('--near');   // shows around Safari's bars
+  root.classList.toggle('night', sky === '3' || sky === '5');
   all('.sky').forEach((x, i) => x.classList.toggle('on', i <= +sky));
   $('#clock').textContent = clock; $('.view time').textContent = clock;
   const at = hours.indexOf(s);
   $('#next').classList.toggle('off', at < 0);
   if (at >= 0) $('#next span').textContent = at === 0 ? 'Scroll through the day' : at === hours.length - 1 ? 'Install' : 'Next: ' + hours[at + 1].dataset.clock;
   say(rest);
-  if (closed === undefined) { show(list[0]); set(true); } else if (!notch.matches(':hover')) set(false);
+  if (closed === undefined) { show(list[0]); set(true); } else if (!(hovers && notch.matches(':hover'))) set(false);   // a tap leaves :hover on in iOS
   if (calm) return;
   let n = 0;
   if (list.length > 1) timer = setInterval(() => { if (!document.hidden) show(list[++n % list.length]); }, 4500);
@@ -421,7 +433,7 @@ const follow = () => {
   const between = list => list[i] + (list[i + 1] - list[i]) * ease;
   const small = vw <= 800 && innerHeight > 480, edge = (vw - Math.min(860, vw - 250, innerHeight * 1.08)) / 4;
   const x = small ? between([12, 22, 33, 44, 56, 67, 74, 80, 90]) * vw / 100 : between([0, 0, 0, 0, 1, 1, 1, 1, 1]) * (vw - 2 * edge) + edge;
-  const y = between(small ? [76, 74, 72, 71, 71, 72, 73, 75, 96] : [69, 50, 33, 21, 21, 33, 45, 56, 96]);
+  const y = between(small ? [72, 70, 69, 68, 68, 68, 69, 71, 96] : [69, 50, 33, 21, 21, 33, 45, 56, 96]);
   sun.style.transform = `translate(${x}px,${y * desk.clientHeight / 100}px)`;
 };
 
